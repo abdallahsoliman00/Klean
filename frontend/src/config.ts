@@ -246,15 +246,6 @@ export const SEARCH_PROVIDERS = [
 /** The search provider that needs no key, and the default. */
 export const KEYLESS_SEARCH_PROVIDER = 'duckduckgo';
 
-/* ---------- welcome screen ---------- */
-
-export const STARTERS = [
-  { title: 'Explain a concept', prompt: 'How does SQLite handle concurrent writes?' },
-  { title: 'Write some code', prompt: 'Write a Python function that retries a request with backoff.' },
-  { title: 'Think it through', prompt: 'Help me compare Postgres and SQLite for a small side project.' },
-  { title: 'Tighten some text', prompt: 'Make this paragraph shorter and clearer: ' },
-] as const;
-
 /* ---------- artifacts ---------- */
 
 export const ARTIFACT_KIND_LABELS: Record<string, string> = {
