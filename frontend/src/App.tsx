@@ -33,6 +33,7 @@ export function App() {
   useChatRoute();
   useRunningChats();
   useEffect(() => {
+    void useStore.getState().loadPreferences();
     useStore.getState().boot();
   }, []);
 

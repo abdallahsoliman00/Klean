@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api';
 import { UPDATE_SNOOZE, UPDATE_STORAGE_KEY } from '../../config';
-import { readJson, writeJson } from '../../lib/storage';
+import { readJson } from '../../lib/storage';
 import { useStore } from '../../store';
+import { preferencesLoaded, savePreference } from '../../store/preferences';
 import type { UpdateInfo } from '../../types';
 import { CloseButton } from './CloseButton';
 
@@ -20,17 +21,19 @@ export function UpdateBanner() {
   const [state, setState] = useState<{ busy?: boolean; done?: string; error?: string }>({});
 
   useEffect(() => {
-    const prefs = readJson<UpdatePrefs>(UPDATE_STORAGE_KEY) ?? {};
-    if (prefs.until && Date.now() < prefs.until) return; // snoozed: don't even ask
-    api.update
-      .check()
-      .then((i) => i.available && i.latest !== prefs.skip && setInfo(i))
-      .catch(() => {}); // no banner is the right answer when the check fails
+    void preferencesLoaded.then(() => {
+      const prefs = readJson<UpdatePrefs>(UPDATE_STORAGE_KEY) ?? {};
+      if (prefs.until && Date.now() < prefs.until) return; // snoozed: don't even ask
+      api.update
+        .check()
+        .then((i) => i.available && i.latest !== prefs.skip && setInfo(i))
+        .catch(() => {}); // no banner is the right answer when the check fails
+    });
   }, []);
 
   if (!info) return null;
   const close = (prefs?: UpdatePrefs) => {
-    if (prefs) writeJson(UPDATE_STORAGE_KEY, prefs);
+    if (prefs) savePreference(UPDATE_STORAGE_KEY, prefs);
     setInfo(null);
   };
   const apply = () => {

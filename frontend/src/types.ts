@@ -206,11 +206,15 @@ export interface SearchSettingsPatch {
 /** GET /settings: the search settings, plus the configuration new chats start with (null until one is saved). */
 export interface AppSettings extends SearchSettings {
   chatDefaults: ChatConfig | null;
+  /** The UI's saved choices (theme, fonts, tools…), by storage key. See store/preferences. */
+  preferences: Record<string, unknown>;
 }
 
 export interface SettingsPatch extends SearchSettingsPatch {
   /** Replaces the saved configuration whole; null clears it. */
   chatDefaults?: ChatConfig | null;
+  /** Merged into the saved choices; null forgets a key. */
+  preferences?: Record<string, unknown>;
 }
 
 /** Body of POST /chats/:id/messages. */

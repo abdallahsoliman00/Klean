@@ -267,3 +267,39 @@ func TestChatDefaultsRoundTrip(t *testing.T) {
 		t.Fatalf("after clearing: %v", st.ChatDefaults)
 	}
 }
+
+func TestPreferencesMerge(t *testing.T) {
+	e := setup(t)
+	var st struct{ Preferences map[string]any }
+	e.do("GET", "/settings", nil, &st)
+	if st.Preferences == nil || len(st.Preferences) != 0 {
+		t.Fatalf("before any were saved: %v", st.Preferences)
+	}
+
+	e.do("PATCH", "/settings", map[string]any{"preferences": map[string]any{"theme": "dark", "tools": map[string]any{"web": false}}}, &st)
+	// Another window changes one choice: the others stay.
+	e.do("PATCH", "/settings", map[string]any{"preferences": map[string]any{"scheme": "moss"}}, &st)
+	st.Preferences = nil
+	e.do("GET", "/settings", nil, &st)
+	if st.Preferences["theme"] != "dark" || st.Preferences["scheme"] != "moss" || st.Preferences["tools"].(map[string]any)["web"] != false {
+		t.Fatalf("after merging: %v", st.Preferences)
+	}
+
+	// null forgets a key; other settings leave them alone.
+	e.do("PATCH", "/settings", map[string]any{"preferences": map[string]any{"theme": nil}}, nil)
+	st.Preferences = nil // decoding into a map keeps its old keys
+	e.do("PATCH", "/settings", map[string]any{"searchProvider": "brave"}, &st)
+	if _, ok := st.Preferences["theme"]; ok || st.Preferences["scheme"] != "moss" {
+		t.Fatalf("after forgetting theme: %v", st.Preferences)
+	}
+
+	big := strings.Repeat("x", config.MaxPreferencesBytes)
+	if code := e.do("PATCH", "/settings", map[string]any{"preferences": map[string]any{"big": big}}, nil); code != 422 {
+		t.Fatalf("oversized preferences: %d", code)
+	}
+	st.Preferences = nil
+	e.do("GET", "/settings", nil, &st)
+	if _, ok := st.Preferences["big"]; ok {
+		t.Fatal("oversized preferences were saved")
+	}
+}

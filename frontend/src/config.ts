@@ -70,6 +70,19 @@ export const STORAGE_KEYS = {
   codeScheme: 'sb:codeScheme',
 } as const;
 
+/** The choices kept in the backend's database as well as in this browser, so they outlive the browser's storage
+    (the desktop app's window gets fresh storage every launch). Each is kept in localStorage as a plain string, which
+    index.html reads before first paint, or as JSON. */
+export const SYNCED_PREFERENCES: Record<string, 'string' | 'json'> = {
+  [STORAGE_KEYS.theme]: 'string',
+  [STORAGE_KEYS.scheme]: 'string',
+  [STORAGE_KEYS.codeScheme]: 'string',
+  [STORAGE_KEYS.fonts]: 'json',
+  [STORAGE_KEYS.tools]: 'json',
+  [STORAGE_KEYS.artWidth]: 'json',
+  [UPDATE_STORAGE_KEY]: 'json',
+};
+
 /* ---------- appearance ---------- */
 
 export type ThemePref = 'system' | 'light' | 'dark';

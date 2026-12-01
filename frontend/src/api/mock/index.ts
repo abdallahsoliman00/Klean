@@ -17,7 +17,7 @@ import { dropArtifacts, sleep, toolParts } from './helpers';
 import { scriptedReply } from './reply';
 import { mockPdf } from './report';
 
-const settings: AppSettings = { searchProvider: KEYLESS_SEARCH_PROVIDER, hasSearchKey: false, chatDefaults: null };
+const settings: AppSettings = { searchProvider: KEYLESS_SEARCH_PROVIDER, hasSearchKey: false, chatDefaults: null, preferences: {} };
 const trash: Record<string, MockChat> = {};
 
 /** A reply being written. Its events are kept, so whoever starts following later gets them all from the start. */
@@ -332,7 +332,7 @@ export const mockApi: Api = {
   settings: {
     async get() {
       await sleep(MOCK_LATENCY.read);
-      return { ...settings };
+      return { ...settings, preferences: { ...settings.preferences } };
     },
     async update(patch) {
       await sleep(MOCK_LATENCY.write);
@@ -342,7 +342,11 @@ export const mockApi: Api = {
       }
       if (patch.searchKey !== undefined) settings.hasSearchKey = !!patch.searchKey;
       if (patch.chatDefaults !== undefined) settings.chatDefaults = patch.chatDefaults && checked<ChatConfig>(patch.chatDefaults); // replaced whole, null clears
-      return { ...settings };
+      for (const [key, value] of Object.entries(patch.preferences ?? {})) {
+        if (value === null) delete settings.preferences[key];
+        else settings.preferences[key] = structuredClone(value);
+      }
+      return { ...settings, preferences: { ...settings.preferences } };
     },
   },
 };

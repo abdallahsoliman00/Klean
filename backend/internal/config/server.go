@@ -59,7 +59,9 @@ const (
 
 	ProviderNameMaxChars = 80
 	ChatTitleMaxChars    = 200
-	PresetNameMaxChars   = 80
+	// MaxPreferencesBytes caps the UI's saved preferences (theme, fonts…) as JSON.
+	MaxPreferencesBytes = 64 << 10
+	PresetNameMaxChars  = 80
 
 	// Skills: a name the model calls it by, a line saying when to use it,
 	// and the instructions it loads on demand.
