@@ -28,6 +28,10 @@ type updateCache struct {
 // checkUpdate says whether a newer release exists. A failed check is "no":
 // being offline shouldn't nag.
 func (s *Server) checkUpdate(w http.ResponseWriter, r *http.Request) {
+	if s.noUpdates {
+		writeJSON(w, 200, updateInfo{Current: config.Version})
+		return
+	}
 	c := &s.upd
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -48,6 +52,10 @@ func (s *Server) checkUpdate(w http.ResponseWriter, r *http.Request) {
 // applyUpdate downloads the latest release for this platform, checks it and
 // puts it in place of this executable. It runs from the next start.
 func (s *Server) applyUpdate(w http.ResponseWriter, r *http.Request) {
+	if s.noUpdates {
+		fail(w, http.StatusForbidden, "The Klean app updates this copy of Klean.")
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), config.UpdateDownloadTimeout)
 	defer cancel()
 	rel, err := update.Latest(ctx, http.DefaultClient)

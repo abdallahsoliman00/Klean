@@ -14,6 +14,7 @@
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
     "dompurify": "^3.4.17",
     "highlight.js": "^11.12.0",
     "html2canvas": "^1.4.1",

@@ -305,6 +305,8 @@ export interface Api {
     check(): Promise<UpdateInfo>;
     /** Downloads the latest release and puts it in place of the running executable; it runs from the next start. */
     apply(): Promise<{ version: string }>;
+    /** Starts the updated Klean now. Only the desktop app can; elsewhere the user restarts it. */
+    restart?(): Promise<void>;
   };
   /** The running backend's version: "0.0.5", or "dev" for a build without one. */
   version(): Promise<string>;

@@ -5,7 +5,9 @@
 #   ./scripts/check.sh --fix    reformat and auto-fix what can be fixed, then check
 #
 # Run it before committing, and AI agents should run it before saying they're done.
-# Needs Go 1.26+ (https://go.dev/dl/) and Node.js 24+ (https://nodejs.org/).
+# Needs Go 1.26+ (https://go.dev/dl/) and Node.js 24+ (https://nodejs.org/). The desktop app (desktop/)
+# is checked too when Rust (https://rustup.rs/) is installed; on Linux that also needs WebKitGTK
+# (https://v2.tauri.app/start/prerequisites/).
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -58,5 +60,26 @@ go vet ./...
 
 step "Go tests"
 go test ./...
+
+if command -v cargo >/dev/null 2>&1; then
+  # Tauri won't compile the app without the server it ships.
+  step "Desktop server build (go build)"
+  ./scripts/build-desktop.sh --sidecar-only
+
+  step "Rust formatting (rustfmt)"
+  if [ "$fix" = 1 ]; then
+    (cd desktop/src-tauri && cargo fmt)
+  else
+    (cd desktop/src-tauri && cargo fmt --check) || die "Not rustfmt'd; run ./scripts/check.sh --fix"
+  fi
+
+  step "Rust lint and type check (clippy)"
+  if [ "$fix" = 1 ]; then
+    (cd desktop/src-tauri && cargo clippy --locked --all-targets --fix --allow-dirty --allow-staged)
+  fi
+  (cd desktop/src-tauri && cargo clippy --locked --all-targets -- -D warnings)
+else
+  step "Desktop app (Rust): skipped, Rust isn't installed (https://rustup.rs/)"
+fi
 
 printf '\nAll checks passed.\n'

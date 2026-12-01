@@ -40,6 +40,7 @@ export function UpdateBanner() {
       (e: Error) => setState({ error: e.message }),
     );
   };
+  const restart = () => api.update.restart?.().catch((e: Error) => setState({ error: e.message }));
   const remind = (e: React.MouseEvent<HTMLElement>) =>
     useStore.getState().showMenu(
       e.currentTarget,
@@ -53,7 +54,14 @@ export function UpdateBanner() {
   return (
     <div className="update-banner" role="status">
       {state.done ? (
-        <span>Updated to Klean {state.done}. Restart Klean to use it.</span>
+        <>
+          <span>Updated to Klean {state.done}. Restart Klean to use it.</span>
+          {api.update.restart && (
+            <button className="btn small primary" onClick={restart}>
+              Restart now
+            </button>
+          )}
+        </>
       ) : state.error ? (
         <span>
           {state.error}{' '}

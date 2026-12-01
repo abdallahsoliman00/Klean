@@ -2,6 +2,20 @@
 
 ## Running it
 
+### The desktop app
+
+Open it like any other app. It starts Klean's server out of sight on a free port, shows Klean in its window, and stops
+the server when you close the last window. Starting it again while it runs brings the open window forward.
+
+- **Links** to other sites open in your browser; **Open in new tab** opens another Klean window.
+- **Updates** are offered in the banner at the top, as for the single executable. **Update** downloads the new version
+  and checks its signature, and **Restart now** starts it. On Windows the installer takes over and restarts Klean itself.
+- Only the app's window can use its server: the server wants a token that the app makes afresh each time it starts.
+- The app isn't signed by Apple or Microsoft yet. On macOS, open it the first time with right-click → **Open**;
+  on Windows, choose **More info** → **Run anyway** if SmartScreen stops it.
+
+### The single executable
+
 Run the executable. You can also build and run it from source with `./scripts/run.sh` (`scripts\run.bat` on Windows).
 
 - **The browser opens** at the app's address. Use `--no-browser` to skip that.
@@ -45,6 +59,8 @@ no copy. A provider that only has Chat Completions is used through `/chat/comple
 | `--frontend`   | `KLEAN_FRONTEND`     | the built-in UI; a folder path serves that instead, `none` serves the API only |
 | `--no-browser` | `KLEAN_NO_BROWSER=1` | off |
 | `--headless`   |                      | off (no browser, no terminal window) |
+| `--managed`    |                      | off; how the desktop app runs it: headless, never updates itself, and stops when its standard input closes. Needs `KLEAN_TOKEN` |
+|                | `KLEAN_TOKEN`        | none; when set, every request needs it, as `Authorization: Bearer <token>` or from the cookie that opening `/api/session?token=<token>` sets |
 |                | `KLEAN_CORS`         | `*` |
 
 Example: `./klean --port 9000 --db ~/chats.db`

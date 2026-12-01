@@ -28,13 +28,21 @@ One file, no runtime to install, no container to orchestrate. LibreChat and Open
 | <img src="./assets/screenshots/settings.png" alt="The settings window on a provider page" width="1500"> | **Settings**<br>Add OpenAI-compatible providers, pick a look, set up web search and skills. |
 
 # How to Use
-Download the executable for your system from the [Releases](https://github.com/abdallahsoliman00/Klean/releases) page and run it.
-It opens a small terminal window, and closing that window stops Klean. It's recommended to move the window to a separate
-desktop so that you don't close it by accident, or to run Klean from a terminal multiplexer instead (tmux on macOS and Linux,
-psmux on Windows).
+Klean comes two ways on the [Releases](https://github.com/abdallahsoliman00/Klean/releases) page. Both keep your chats in
+the same place, so you can switch between them.
 
-1. Klean opens in your browser at **http://localhost:8787**.
-2. Open **Providers & settings** (bottom left), choose **Add provider**, and enter a name, the base URL and an API key if
+- **The desktop app** (`Klean_…`): Klean in its own window, with no terminal and no browser tab. Closing the window
+  stops Klean, and it updates itself. Download one file and open it: `Klean_…_x64-setup.exe` on Windows (it installs for
+  you alone, no admin needed), `Klean_…_aarch64.dmg` (Apple Silicon) or `Klean_…_x64.dmg` (Intel) on macOS, and
+  `Klean_…_amd64.AppImage` on Linux (make it executable first).
+- **The single executable** (`klean_…`): one file, nothing to install. It opens a small terminal window and shows Klean
+  in your browser at **http://localhost:8787**; closing that window stops Klean. It's recommended to move the window to
+  a separate desktop so that you don't close it by accident, or to run Klean from a terminal multiplexer instead (tmux
+  on macOS and Linux, psmux on Windows).
+
+Then:
+
+1. Open **Providers & settings** (bottom left), choose **Add provider**, and enter a name, the base URL and an API key if
    the provider needs one.
 3. Pick a model with **Ctrl+K** and start chatting.
 

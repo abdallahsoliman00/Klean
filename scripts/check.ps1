@@ -6,7 +6,8 @@
 #   ./scripts/check.ps1 --fix    reformat and auto-fix what can be fixed, then check
 #
 # Run it before committing, and AI agents should run it before saying they're done.
-# Needs Go 1.26+ (https://go.dev/dl/) and Node.js 24+ (https://nodejs.org/).
+# Needs Go 1.26+ (https://go.dev/dl/) and Node.js 24+ (https://nodejs.org/). The desktop app (desktop/)
+# is checked too when Rust (https://rustup.rs/) is installed.
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 
@@ -90,6 +91,37 @@ if ($LASTEXITCODE -ne 0) { Die 'go vet failed.' }
 Step 'Go tests'
 go test ./...
 if ($LASTEXITCODE -ne 0) { Die 'go test failed.' }
+
+if (Get-Command cargo -ErrorAction SilentlyContinue) {
+    # Tauri won't compile the app without the server it ships.
+    Step 'Desktop server build (go build)'
+    & (Join-Path $PSScriptRoot 'build-desktop.ps1') --sidecar-only
+    if ($LASTEXITCODE -ne 0) { Die 'Desktop server build failed.' }
+
+    Push-Location desktop/src-tauri
+    try {
+        Step 'Rust formatting (rustfmt)'
+        if ($Fix) {
+            cargo fmt
+            if ($LASTEXITCODE -ne 0) { Die 'cargo fmt failed.' }
+        } else {
+            cargo fmt --check
+            if ($LASTEXITCODE -ne 0) { Die "Not rustfmt'd; run ./scripts/check.ps1 --fix" }
+        }
+
+        Step 'Rust lint and type check (clippy)'
+        if ($Fix) {
+            cargo clippy --locked --all-targets --fix --allow-dirty --allow-staged
+            if ($LASTEXITCODE -ne 0) { Die 'cargo clippy --fix failed.' }
+        }
+        cargo clippy --locked --all-targets -- -D warnings
+        if ($LASTEXITCODE -ne 0) { Die 'Rust lint failed.' }
+    } finally {
+        Pop-Location
+    }
+} else {
+    Step "Desktop app (Rust): skipped, Rust isn't installed (https://rustup.rs/)"
+}
 
 Write-Host "`nAll checks passed."
 exit 0

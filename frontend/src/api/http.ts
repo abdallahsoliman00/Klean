@@ -2,6 +2,7 @@
 import { API_ORIGIN, API_PREFIX, ENDPOINTS, PDF_TYPE, REPORT_PDF, STATUS_NO_CONTENT } from '../config';
 import type { Api } from '../types';
 import { errorFromResponse, ApiError, OFFLINE_MESSAGE } from './errors';
+import { desktopUpdate, inDesktopApp } from './desktop';
 import { attachStream, streamMessage } from './stream';
 
 const ROOT = API_ORIGIN + API_PREFIX;
@@ -76,10 +77,13 @@ export const httpApi: Api = {
     update: (id, patch) => req('PATCH', ENDPOINTS.skill(id), patch),
     remove: (id) => req('DELETE', ENDPOINTS.skill(id)),
   },
-  update: {
-    check: () => req('GET', ENDPOINTS.update),
-    apply: () => req('POST', ENDPOINTS.update),
-  },
+  // the desktop app updates itself; the single executable is updated by the backend
+  update: inDesktopApp
+    ? desktopUpdate
+    : {
+        check: () => req('GET', ENDPOINTS.update),
+        apply: () => req('POST', ENDPOINTS.update),
+      },
   version: () => req<{ version: string }>('GET', ENDPOINTS.health).then((h) => h.version),
   imageUrl: (id) => ROOT + ENDPOINTS.image(id),
 };
