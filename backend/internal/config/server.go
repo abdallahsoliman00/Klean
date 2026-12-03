@@ -22,6 +22,13 @@ const (
 	ShutdownTimeout    = 3 * time.Second  // grace period for open requests on Ctrl+C
 	HealthCheckTimeout = 2 * time.Second  // asking a running copy whether it is Klean
 
+	// The desktop app runs the server with a token (KLEAN_TOKEN) that every
+	// request must carry. The window opens SessionPath?TokenParam=<token>
+	// once, which keeps the token in TokenCookie and goes on to the UI.
+	SessionPath = "/api/session"
+	TokenParam  = "token"
+	TokenCookie = "klean_token"
+
 	// FakeProviderPort is where `go run ./backend/cmd/fakeprovider` listens
 	// when no port is given.
 	FakeProviderPort = "9100"
@@ -52,7 +59,9 @@ const (
 
 	ProviderNameMaxChars = 80
 	ChatTitleMaxChars    = 200
-	PresetNameMaxChars   = 80
+	// MaxPreferencesBytes caps the UI's saved preferences (theme, fonts…) as JSON.
+	MaxPreferencesBytes = 64 << 10
+	PresetNameMaxChars  = 80
 
 	// Skills: a name the model calls it by, a line saying when to use it,
 	// and the instructions it loads on demand.

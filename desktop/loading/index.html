@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Klean</title>
+<!-- Shown by the desktop app while Klean's server starts, and in its place if it can't. -->
+<style>
+:root{color-scheme:light dark;--bg:#E8ECEB;--ink:#1D2327;--muted:#5C6670}
+@media (prefers-color-scheme:dark){:root{--bg:#161A1D;--ink:#E4E8EA;--muted:#8A929E}}
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+main{max-width:560px;padding:24px;text-align:center}
+h1{font-size:18px;font-weight:600;margin:0 0 8px}
+p{color:var(--muted);margin:0}
+pre{text-align:left;white-space:pre-wrap;color:var(--muted);font-size:12px;max-height:50vh;overflow:auto}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title">Starting Klean…</h1>
+<p id="detail"></p>
+<pre id="output" hidden></pre>
+</main>
+<script>
+/* Called by the app (desktop/src-tauri/src/window.rs) when the server can't start. */
+function showError(message) {
+  var lines = message.split('\n\n');
+  document.getElementById('title').textContent = "Klean couldn't start";
+  document.getElementById('detail').textContent = lines[0];
+  var rest = lines.slice(1).join('\n\n').trim();
+  var output = document.getElementById('output');
+  output.textContent = rest;
+  output.hidden = !rest;
+}
+</script>
+</body>
+</html>

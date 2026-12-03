@@ -206,11 +206,15 @@ export interface SearchSettingsPatch {
 /** GET /settings: the search settings, plus the configuration new chats start with (null until one is saved). */
 export interface AppSettings extends SearchSettings {
   chatDefaults: ChatConfig | null;
+  /** The UI's saved choices (theme, fonts, tools…), by storage key. See store/preferences. */
+  preferences: Record<string, unknown>;
 }
 
 export interface SettingsPatch extends SearchSettingsPatch {
   /** Replaces the saved configuration whole; null clears it. */
   chatDefaults?: ChatConfig | null;
+  /** Merged into the saved choices; null forgets a key. */
+  preferences?: Record<string, unknown>;
 }
 
 /** Body of POST /chats/:id/messages. */
@@ -305,6 +309,8 @@ export interface Api {
     check(): Promise<UpdateInfo>;
     /** Downloads the latest release and puts it in place of the running executable; it runs from the next start. */
     apply(): Promise<{ version: string }>;
+    /** Starts the updated Klean now. Only the desktop app can; elsewhere the user restarts it. */
+    restart?(): Promise<void>;
   };
   /** The running backend's version: "0.0.5", or "dev" for a build without one. */
   version(): Promise<string>;

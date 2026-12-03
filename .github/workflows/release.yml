@@ -5,8 +5,16 @@ name: release
 #
 #   git tag v1.0.0 && git push origin v1.0.0
 #
-# The frontend is embedded in the binary, so each archive holds a single
-# self-contained executable plus the README.
+# Two ways to run Klean are published side by side:
+#   - klean_<version>_<os>_<arch>: the single executable. It runs in a terminal
+#     window and opens Klean in a browser tab; the frontend is embedded, so each
+#     archive holds one self-contained executable plus the README.
+#   - Klean_<version>_...: the desktop app (desktop/), Klean in its own window.
+#     One file to download: a setup .exe on Windows, a .dmg on macOS and an
+#     AppImage on Linux. It updates itself from latest.json, which is signed
+#     with the TAURI_SIGNING_PRIVATE_KEY secret (and its _PASSWORD) and checked
+#     with the TAURI_UPDATER_PUBKEY variable. Without them the app is still
+#     published, but doesn't offer updates. See docs/development.md.
 
 on:
   push:
@@ -134,9 +142,107 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  desktop:
+    name: desktop ${{ matrix.target }}
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04,   target: x86_64-unknown-linux-gnu }
+          - { os: macos-latest,   target: aarch64-apple-darwin }
+          - { os: macos-latest,   target: x86_64-apple-darwin }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+          key: ${{ matrix.target }}
+
+      - name: Install WebKitGTK
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: Build the app
+        env:
+          KLEAN_TARGET: ${{ matrix.target }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          set -euo pipefail
+          export KLEAN_VERSION="${VERSION#v}"
+          # The version, and the updater's key when there is one, are set for this build only.
+          overrides=$(jq -nc --arg v "$KLEAN_VERSION" '{version: $v}')
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$PUBKEY" ]; then
+            overrides=$(jq -nc --arg v "$KLEAN_VERSION" --arg k "$PUBKEY" \
+              '{version: $v, bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $k}}}')
+          else
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY or TAURI_UPDATER_PUBKEY isn't set: this app won't update itself."
+          fi
+          echo "$overrides" > desktop/src-tauri/release.conf.json
+          (cd desktop && npm ci)
+          ./scripts/build-desktop.sh --config src-tauri/release.conf.json
+
+      - name: Collect the files to publish
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          version="${VERSION#v}"
+          bundle="desktop/src-tauri/target/$TARGET/release/bundle"
+          mkdir -p out
+          # Linux: the AppImage; Windows: the setup .exe; macOS: the .dmg, plus the
+          # .app.tar.gz the updater downloads (named per arch, as both are published).
+          # Each comes with its .sig when the build was signed.
+          case "$TARGET" in
+            *-linux-*) cp "$bundle"/appimage/*.AppImage* out/ ;;
+            *-windows-*) cp "$bundle"/nsis/*-setup.exe* out/ ;;
+            *-apple-darwin)
+              arch=$([ "${TARGET%%-*}" = aarch64 ] && echo aarch64 || echo x64)
+              cp "$bundle"/dmg/*.dmg out/
+              for f in "$bundle"/macos/*.app.tar.gz*; do
+                cp "$f" "out/Klean_${version}_${arch}.app.tar.gz${f##*.app.tar.gz}"
+              done
+              ;;
+          esac
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop_${{ matrix.target }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
+
   release:
     name: publish release
-    needs: build
+    needs: [build, desktop]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -149,10 +255,47 @@ jobs:
           set -euo pipefail
           cd artifacts
           ls -1
+          # The desktop app's files have no .sha256 of their own yet.
+          for f in Klean_*; do
+            case "$f" in *.sig) ;; *) sha256sum "$f" > "$f.sha256" ;; esac
+          done
           # One combined file next to the per-archive .sha256 files.
           cat ./*.sha256 | sort -k2 | tee "checksums.txt"
           # Strip the per-archive files so only the combined list is published.
           rm -f ./*.sha256
+
+      # What the desktop app's updater reads: for each platform, the file to
+      # download and its signature. Only when the builds were signed.
+      - name: Write latest.json for the desktop app's updater
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd artifacts
+          shopt -s nullglob
+          sigs=(Klean_*.sig)
+          if [ ${#sigs[@]} -eq 0 ]; then
+            echo "No signatures: the desktop app won't be offered this release as an update."
+            exit 0
+          fi
+          version="${VERSION#v}"
+          platforms='{}'
+          for sig in "${sigs[@]}"; do
+            file="${sig%.sig}"
+            case "$file" in
+              *_amd64.AppImage) platform=linux-x86_64 ;;
+              *_x64-setup.exe) platform=windows-x86_64 ;;
+              *_aarch64.app.tar.gz) platform=darwin-aarch64 ;;
+              *_x64.app.tar.gz) platform=darwin-x86_64 ;;
+              *) echo "::warning::No updater platform for $file"; continue ;;
+            esac
+            platforms=$(jq -c --arg p "$platform" --rawfile s "$sig" \
+              --arg u "https://github.com/${REPO}/releases/download/${VERSION}/${file}" \
+              '. + {($p): {signature: $s, url: $u}}' <<<"$platforms")
+          done
+          jq -n --arg v "$version" --arg d "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson p "$platforms" \
+            '{version: $v, notes: "", pub_date: $d, platforms: $p}' | tee latest.json
+          rm -f ./*.sig
 
       - name: Create or update the release
         env:
@@ -162,7 +305,9 @@ jobs:
           set -euo pipefail
           tag="$VERSION"
           title="Klean ${tag}"
-          files=(artifacts/*.tar.gz artifacts/*.zip artifacts/checksums.txt)
+          shopt -s nullglob
+          files=(artifacts/*.tar.gz artifacts/*.zip artifacts/checksums.txt
+                 artifacts/*.AppImage artifacts/*-setup.exe artifacts/*.dmg artifacts/latest.json)
 
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "release $tag exists, uploading assets"

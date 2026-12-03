@@ -14,6 +14,10 @@
 //	                                   (a path or a name on PATH), "none" turns that off
 //	--no-browser / KLEAN_NO_BROWSER=1  don't open the browser on start
 //	--headless                         no browser and no terminal window (services, autostart)
+//	--managed                          run by the desktop app: headless, never updates itself,
+//	                                   and stops when its standard input closes (the app quit)
+//	KLEAN_TOKEN                  default: none; when set, every request must carry it
+//	                                   (see server/auth.go). Required with --managed
 //	KLEAN_CORS                   default config.DefaultCORSOrigins (comma-separated origins)
 package main
 
@@ -23,6 +27,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -50,7 +55,7 @@ func env(key, fallback string) string {
 func main() {
 	// Double-clicked in a file manager: run inside a terminal window instead,
 	// so closing that window stops the server.
-	if !hasFlag("headless") && launch.NeedsTerminal() && launch.OpenInTerminal() {
+	if !hasFlag("headless") && !hasFlag("managed") && launch.NeedsTerminal() && launch.OpenInTerminal() {
 		return
 	}
 	if err := run(); err != nil {
@@ -80,8 +85,13 @@ func run() error {
 		`Chromium-based browser that prints reports to PDF ("none" = off)`)
 	noBrowser := flag.Bool("no-browser", env("KLEAN_NO_BROWSER", "") != "", "don't open the browser on start")
 	headless := flag.Bool("headless", false, "don't open a browser or a terminal window (for services and autostart)")
+	managed := flag.Bool("managed", false, "run by the desktop app: headless, no self-update, stop when stdin closes")
 	flag.Parse()
-	*noBrowser = *noBrowser || *headless
+	*noBrowser = *noBrowser || *headless || *managed
+	token := os.Getenv("KLEAN_TOKEN")
+	if *managed && token == "" {
+		return errors.New("--managed needs KLEAN_TOKEN")
+	}
 
 	if exe, err := update.Executable(); err == nil {
 		update.Cleanup(exe) // the copy an update moved aside
@@ -132,7 +142,14 @@ func run() error {
 	}
 	defer db.Close()
 
-	api := server.New(db, static, env("KLEAN_CORS", config.DefaultCORSOrigins), server.WithBrowser(browser))
+	opts := []server.Option{server.WithBrowser(browser)}
+	if token != "" {
+		opts = append(opts, server.WithToken(token))
+	}
+	if *managed {
+		opts = append(opts, server.WithoutUpdates())
+	}
+	api := server.New(db, static, env("KLEAN_CORS", config.DefaultCORSOrigins), opts...)
 	// On the way out the replies still being written are stopped, and what
 	// they had is saved before the database closes.
 	defer api.Close()
@@ -156,6 +173,14 @@ func run() error {
 	// SIGHUP arrives when the terminal window is closed.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
+	if *managed {
+		// The app holds the other end of stdin: it closes it to stop the
+		// server, and it closes by itself if the app dies.
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			stop()
+		}()
+	}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), config.ShutdownTimeout)

@@ -36,6 +36,10 @@ type Server struct {
 	active sync.WaitGroup // one for every run that hasn't ended
 
 	upd updateCache // see update.go
+	// noUpdates: something else (the desktop app) updates Klean.
+	noUpdates bool
+	// token, when set, must come with every request; see auth.go.
+	token string
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
@@ -48,6 +52,12 @@ func WithWeb(w *tools.Web) Option { return func(s *Server) { s.web = w } }
 
 // WithBrowser sets the browser reports are printed to PDF with.
 func WithBrowser(b *pdf.Browser) Option { return func(s *Server) { s.browser = b } }
+
+// WithToken makes every request carry token; see auth.go.
+func WithToken(token string) Option { return func(s *Server) { s.token = token } }
+
+// WithoutUpdates turns off updating the executable, for a copy the desktop app updates.
+func WithoutUpdates() Option { return func(s *Server) { s.noUpdates = true } }
 
 // New returns the server, which is the HTTP handler. Close it when done. static holds the frontend (index.html at its
 // root), or is nil to serve only the API. corsOrigins is a comma-separated
@@ -107,7 +117,11 @@ func New(db *store.DB, static fs.FS, corsOrigins string, opts ...Option) *Server
 	if static != nil {
 		mux.Handle("/", http.FileServer(http.FS(static)))
 	}
-	s.handler = cors(mux, corsOrigins)
+	var h http.Handler = mux
+	if s.token != "" {
+		h = requireToken(mux, s.token)
+	}
+	s.handler = cors(h, corsOrigins)
 	return s
 }
 

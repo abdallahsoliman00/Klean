@@ -23,7 +23,7 @@ The UI only talks to the backend through these routes, under `/api`. Errors answ
 | PATCH/DELETE | `/api/presets/{id}` | change any of those fields / delete |
 | GET/POST | `/api/skills` | list / add (`name`, `description`, `instructions`, `enabled`) |
 | PATCH/DELETE | `/api/skills/{id}` | change any of those fields / delete |
-| GET/PATCH | `/api/settings` | `{searchProvider, hasSearchKey, chatDefaults}`; PATCH takes `searchProvider` (`duckduckgo`, `brave`, `tavily`), `searchKey` (`""` clears it; never returned) and `chatDefaults` (`null` clears it) |
+| GET/PATCH | `/api/settings` | `{searchProvider, hasSearchKey, chatDefaults, preferences}`; PATCH takes `searchProvider` (`duckduckgo`, `brave`, `tavily`), `searchKey` (`""` clears it; never returned), `chatDefaults` (`null` clears it) and `preferences`, an object of the UI's own choices merged into the saved ones (a `null` value forgets that key; 64 KB at most) |
 
 ## Sending a message
 

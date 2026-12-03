@@ -337,7 +337,8 @@ func (s *Server) artifactPDF(w http.ResponseWriter, r *http.Request) {
 const (
 	settingSearchProvider = "search_provider"
 	settingSearchKey      = "search_key"
-	settingChatDefaults   = "chat_defaults" // a store.ChatConfig as JSON
+	settingChatDefaults   = "chat_defaults"  // a store.ChatConfig as JSON
+	settingPreferences    = "ui_preferences" // a JSON object the UI owns, see preferences()
 )
 
 // settings is what the browser sees. The search key itself never leaves the server.
@@ -347,6 +348,47 @@ type settings struct {
 	// ChatDefaults is the configuration used last, which the next new chat
 	// starts with. null until one was saved.
 	ChatDefaults *store.ChatConfig `json:"chatDefaults"`
+	// Preferences are the UI's own choices (theme, fonts, tools…), kept here
+	// so they outlive the browser's storage. The UI decides what is in them.
+	Preferences map[string]json.RawMessage `json:"preferences"`
+}
+
+// preferences returns the UI's saved choices; an empty object when there are none.
+func (s *Server) preferences() (map[string]json.RawMessage, error) {
+	prefs := map[string]json.RawMessage{}
+	raw, err := s.db.Setting(settingPreferences)
+	if err != nil || raw == "" {
+		return prefs, err
+	}
+	if err := json.Unmarshal([]byte(raw), &prefs); err != nil {
+		return nil, fmt.Errorf("decoding preferences: %w", err)
+	}
+	return prefs, nil
+}
+
+// savePreferences merges patch into the saved choices: each key given
+// replaces the saved one, and null forgets it. Keys left out are kept, so
+// two windows changing different choices don't undo each other.
+func (s *Server) savePreferences(patch map[string]json.RawMessage) error {
+	prefs, err := s.preferences()
+	if err != nil {
+		return err
+	}
+	for k, v := range patch {
+		if string(v) == "null" {
+			delete(prefs, k)
+		} else {
+			prefs[k] = v
+		}
+	}
+	raw, err := json.Marshal(prefs)
+	if err != nil {
+		return err
+	}
+	if len(raw) > config.MaxPreferencesBytes {
+		return errorf(http.StatusUnprocessableEntity, "The preferences are over %d KB.", config.MaxPreferencesBytes>>10)
+	}
+	return s.db.SetSetting(settingPreferences, string(raw))
 }
 
 // chatDefaults returns the saved configuration, or nil when there is none.
@@ -410,7 +452,11 @@ func (s *Server) readSettings() (*settings, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &settings{SearchProvider: provider, HasSearchKey: key != "", ChatDefaults: defaults}, nil
+	prefs, err := s.preferences()
+	if err != nil {
+		return nil, err
+	}
+	return &settings{SearchProvider: provider, HasSearchKey: key != "", ChatDefaults: defaults, Preferences: prefs}, nil
 }
 
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
@@ -425,6 +471,8 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 		// ChatDefaults replaces the saved configuration as a whole (fields
 		// left out take the new-chat defaults); null forgets it.
 		ChatDefaults opt[configBody] `json:"chatDefaults"`
+		// Preferences are merged into the saved ones; a null value forgets that key.
+		Preferences map[string]json.RawMessage `json:"preferences"`
 	}
 	out, err := func() (*settings, error) {
 		if err := decode(r, &body); err != nil {
@@ -445,6 +493,11 @@ func (s *Server) updateSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.ChatDefaults.Set {
 			if err := s.saveChatDefaults(body.ChatDefaults); err != nil {
+				return nil, err
+			}
+		}
+		if len(body.Preferences) > 0 {
+			if err := s.savePreferences(body.Preferences); err != nil {
 				return nil, err
 			}
 		}
