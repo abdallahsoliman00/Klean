@@ -219,13 +219,15 @@ jobs:
           mkdir -p out
           # Linux: the AppImage; Windows: the setup .exe; macOS: the .dmg, plus the
           # .app.tar.gz the updater downloads (named per arch, as both are published).
-          # Each comes with its .sig when the build was signed.
+          # Each comes with its .sig when the build was signed; without the key there's
+          # no .app.tar.gz, and only the .dmg is published.
           case "$TARGET" in
             *-linux-*) cp "$bundle"/appimage/*.AppImage* out/ ;;
             *-windows-*) cp "$bundle"/nsis/*-setup.exe* out/ ;;
             *-apple-darwin)
               arch=$([ "${TARGET%%-*}" = aarch64 ] && echo aarch64 || echo x64)
               cp "$bundle"/dmg/*.dmg out/
+              shopt -s nullglob
               for f in "$bundle"/macos/*.app.tar.gz*; do
                 cp "$f" "out/Klean_${version}_${arch}.app.tar.gz${f##*.app.tar.gz}"
               done
