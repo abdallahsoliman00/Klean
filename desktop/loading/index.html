@@ -22,7 +22,7 @@ pre{text-align:left;white-space:pre-wrap;color:var(--muted);font-size:12px;max-h
 <pre id="output" hidden></pre>
 </main>
 <script>
-/* Called by the app (desktop/src-tauri/src/window.rs) when the server can't start. */
+/* Called by the app (desktop/src/window.ts) when the server can't start. */
 function showError(message) {
   var lines = message.split('\n\n');
   document.getElementById('title').textContent = "Klean couldn't start";

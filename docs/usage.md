@@ -9,7 +9,7 @@ the server when you close the last window. Starting it again while it runs bring
 
 - **Links** to other sites open in your browser; **Open in new tab** opens another Klean window.
 - **Updates** are offered in the banner at the top, as for the single executable. **Update** downloads the new version
-  and checks its signature, and **Restart now** starts it. On Windows the installer takes over and restarts Klean itself.
+  and checks it, and **Restart now** installs and starts it.
 - Only the app's window can use its server: the server wants a token that the app makes afresh each time it starts.
 - The app isn't signed by Apple or Microsoft yet. On macOS, open it the first time with right-click → **Open**;
   on Windows, choose **More info** → **Run anyway** if SmartScreen stops it.

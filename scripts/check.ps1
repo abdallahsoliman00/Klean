@@ -6,8 +6,7 @@
 #   ./scripts/check.ps1 --fix    reformat and auto-fix what can be fixed, then check
 #
 # Run it before committing, and AI agents should run it before saying they're done.
-# Needs Go 1.26+ (https://go.dev/dl/) and Node.js 24+ (https://nodejs.org/). The desktop app (desktop/)
-# is checked too when Rust (https://rustup.rs/) is installed.
+# Needs Go 1.26+ (https://go.dev/dl/) and Node.js 24+ (https://nodejs.org/).
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 
@@ -92,35 +91,23 @@ Step 'Go tests'
 go test ./...
 if ($LASTEXITCODE -ne 0) { Die 'go test failed.' }
 
-if (Get-Command cargo -ErrorAction SilentlyContinue) {
-    # Tauri won't compile the app without the server it ships.
-    Step 'Desktop server build (go build)'
-    & (Join-Path $PSScriptRoot 'build-desktop.ps1') --sidecar-only
-    if ($LASTEXITCODE -ne 0) { Die 'Desktop server build failed.' }
-
-    Push-Location desktop/src-tauri
-    try {
-        Step 'Rust formatting (rustfmt)'
-        if ($Fix) {
-            cargo fmt
-            if ($LASTEXITCODE -ne 0) { Die 'cargo fmt failed.' }
-        } else {
-            cargo fmt --check
-            if ($LASTEXITCODE -ne 0) { Die "Not rustfmt'd; run ./scripts/check.ps1 --fix" }
-        }
-
-        Step 'Rust lint and type check (clippy)'
-        if ($Fix) {
-            cargo clippy --locked --all-targets --fix --allow-dirty --allow-staged
-            if ($LASTEXITCODE -ne 0) { Die 'cargo clippy --fix failed.' }
-        }
-        cargo clippy --locked --all-targets -- -D warnings
-        if ($LASTEXITCODE -ne 0) { Die 'Rust lint failed.' }
-    } finally {
-        Pop-Location
+Push-Location desktop
+try {
+    if (-not (Test-Path node_modules)) {
+        Step 'Installing desktop app dependencies (npm ci)'
+        npm ci
+        if ($LASTEXITCODE -ne 0) { Die 'npm ci failed.' }
     }
-} else {
-    Step "Desktop app (Rust): skipped, Rust isn't installed (https://rustup.rs/)"
+
+    Step 'Desktop app lint (oxlint)'
+    & npm @lintArgs
+    if ($LASTEXITCODE -ne 0) { Die 'Desktop app lint failed.' }
+
+    Step 'Desktop app type check (tsc)'
+    npm run typecheck
+    if ($LASTEXITCODE -ne 0) { Die 'Desktop app type check failed.' }
+} finally {
+    Pop-Location
 }
 
 Write-Host "`nAll checks passed."

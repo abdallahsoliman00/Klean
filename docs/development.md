@@ -7,44 +7,41 @@ You need Go 1.26+ (https://go.dev/dl/) and Node.js 24+ (https://nodejs.org/). Ea
 |---|---|
 | `run` | Builds the UI and `./klean`, then starts it |
 | `dev` | The Go backend on `:8787` plus the Vite dev server with hot reload on <http://localhost:5173>, using a throwaway database in `.dev/`. `--mock` runs the UI alone against an in-memory mock backend; anything after `--` goes to Vite |
-| `check` | Everything CI runs: `gofmt`, `oxlint`, `tsgo --noEmit`, the Vite build, `go vet` and `go test`, then `rustfmt` and `clippy` on the desktop app when Rust is installed. `--fix` reformats Go and Rust and fixes lint findings first. Run it before committing |
+| `check` | Everything CI runs: `gofmt`, `oxlint`, `tsgo --noEmit`, the Vite build, `go vet` and `go test`, then `oxlint` and `tsc` on the desktop app. `--fix` reformats Go and fixes lint findings first. Run it before committing |
 | `build` | One self-contained executable per platform in `dist/` (Linux, macOS and Windows; amd64 and arm64) |
-| `build-desktop` | The desktop app for this computer, in `desktop/src-tauri/target/release/bundle/`. `--debug` builds faster; `--sidecar-only` only builds the Go server it ships. Needs Rust, see below |
+| `build-desktop` | The desktop app for this computer, in `desktop/dist/`. `--dir` builds faster, unpacked; `--sidecar-only` only builds the Go server it ships. See below |
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`, which tests, builds every platform and publishes the archives
-on GitHub Releases, next to the desktop app's downloads and the `latest.json` its updater reads.
+on GitHub Releases, next to the desktop app's downloads and the `latest*.yml` files its updater reads.
 
 ## Desktop app
 
-`desktop/` wraps Klean in a [Tauri 2](https://v2.tauri.app/) window. It needs Rust (https://rustup.rs/), and on Linux
-WebKitGTK (see [Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/)); `check` lints and type-checks it
-whenever Rust is installed.
+`desktop/` wraps Klean in an [Electron](https://www.electronjs.org/) window, packaged with
+[electron-builder](https://www.electron.build/) (`electron-builder.yml`). To try it without packaging, run
+`./scripts/build-desktop.sh --sidecar-only` once, then `npm start` in `desktop/`.
 
-The window doesn't load the UI itself. The app (`desktop/src-tauri/src/`):
+The window doesn't load the UI itself. The app (`desktop/src/`):
 
-1. picks a free port and a random token, and starts the Go server beside it (`klean-server`, Tauri's `externalBin`)
-   with `--managed`, giving it the token in `KLEAN_TOKEN` (`sidecar.rs`);
+1. picks a free port and a random token, and starts the Go server it ships (`klean-server`, in the app's resources)
+   with `--managed`, giving it the token in `KLEAN_TOKEN` (`sidecar.ts`);
 2. shows `desktop/loading/` until `/api/health` answers, then opens `/api/session?token=…`, which keeps the token in an
    HttpOnly cookie and goes on to the UI (`backend/internal/server/auth.go`);
 3. keeps the window on the server's pages, sends other links to the browser, and opens Klean's own links in new windows
-   (`window.rs`);
+   (`window.ts`);
 4. closes the server's stdin when it quits. The server then stops as it does on Ctrl+C, and it stops the same way if
    the app crashes.
 
-Updates go through Tauri's updater plugin rather than the server: when the UI runs in the app (`isTauri()`), the update
-banner calls the app's `check_update`, `install_update` and `restart_app` commands (`update.rs`,
-`frontend/src/api/desktop.ts`). `capabilities/klean.json` lets the server's pages call those three and nothing else.
+Updates go through [electron-updater](https://www.electron.build/auto-update) rather than the server: when the UI runs in
+the app (`window.kleanDesktop`, from `preload.ts`), the update banner calls the app's `check_update`, `install_update`
+and `restart_app` commands (`update.ts`, `frontend/src/api/desktop.ts`). Only the server's pages may call them, and
+nothing else is exposed to the pages.
 
 ### Releasing it
 
-The updater only installs files signed with the project's key. Once, before the first release:
-
-1. Run `npx tauri signer generate -w ~/.tauri/klean.key` in `desktop/` and keep the key and its password safe; a lost
-   key means installed apps can't be updated any more.
-2. In the GitHub repository's settings, add the secrets `TAURI_SIGNING_PRIVATE_KEY` (the contents of `klean.key`) and
-   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and the variable `TAURI_UPDATER_PUBKEY` (the contents of `klean.key.pub`).
-
-Without them the app is still built and published, but it doesn't offer updates.
+The release workflow publishes the `latest.yml`, `latest-mac.yml` and `latest-linux.yml` files electron-builder writes
+next to the downloads; the updater reads them from the latest release and checks each download against the SHA-512
+they list. Updates work on Windows and in the Linux AppImage. macOS only installs updates to apps signed with an Apple
+Developer ID, so until the app is signed, macOS users update by downloading the new `.dmg`.
 
 ## Layout
 
@@ -64,9 +61,11 @@ klean/
 │   │   ├── launch/           opens the browser, and a terminal window when double-clicked
 │   │   └── fakeprovider/     a fake OpenAI-compatible server for tests
 │   └── cmd/fakeprovider/     the same fake server as a program, for UI work
-├── desktop/                  the desktop app: Tauri (Rust) runs the backend and shows the UI in a window
+├── desktop/                  the desktop app: Electron runs the backend and shows the UI in a window
 │   ├── loading/              the page shown while the backend starts
-│   └── src-tauri/            the app: src/, tauri.conf.json, capabilities/, icons/
+│   ├── src/                  the app's main process and preload script (TypeScript)
+│   ├── icons/                the app's icons
+│   └── electron-builder.yml  how it is packaged
 └── frontend/                 React + Vite + TypeScript, built into dist/ and embedded into the executable
     ├── embed.go              embeds dist/
     ├── tests/                plain Node tests (npm test)
