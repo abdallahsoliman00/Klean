@@ -79,7 +79,7 @@ replaced without losing anything:
 
 ## Tools
 
-The model can call tools while it answers. The composer switches three groups on and off:
+The model can call tools while it answers. The composer switches four groups on and off:
 
 | Group | Tool | What it does |
 |---|---|---|
@@ -90,6 +90,7 @@ The model can call tools while it answers. The composer switches three groups on
 | `ask` | `ask_user` | Asks you a question with up to four options and waits for your answer |
 | `web` | `web_search` | The top six results (title, URL, snippet) |
 | | `fetch_page` | Downloads a page and returns its readable text |
+| `sandbox` | `run_command` | Runs a shell command in the chat's own Linux machine |
 
 `use_skill` is offered whenever you have enabled skills (Settings → Skills): instructions you saved for a kind of task.
 
@@ -99,6 +100,12 @@ The model can call tools while it answers. The composer switches three groups on
   dependable search, pick Brave Search or Tavily in settings and save an API key for it.
 - **Page fetching runs on your computer**, so it only fetches `http(s)` URLs on the public internet. Loopback,
   private-network and link-local addresses are refused, even when a public name or a redirect leads to one.
+- **Commands** run in a Linux machine ([unkernel](https://github.com/pithings/unkernel): Alpine on aarch64, emulated
+  in WebAssembly) inside the Klean window, so they only run while Klean is open. Each chat has its own machine with
+  Python, numpy, matplotlib, openpyxl, xlsxwriter, pypdf, python-docx and python-pptx; `sudo apk add` and
+  `pip install` add more. A machine boots on the chat's first command and powers off after a minute without one
+  (`SandboxIdleTimeout` in `backend/internal/config/sandbox.go`); its files stay on the chat's disk in the browser's
+  storage. Its network reaches the public internet, never your computer or local network.
 - **Report PDFs** are rendered with Chrome, Chromium, Edge or Brave when one is installed, so their text can be
   selected. Without one, the PDF is made in the page, and each page is an image.
 - **Models without tool support:** if the provider rejects the tools, the error says so. Turn the tools off in the

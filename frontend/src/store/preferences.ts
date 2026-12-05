@@ -68,7 +68,7 @@ export const preferencesLoaded = new Promise<void>((resolve) => (markLoaded = re
 /** All tools are on unless the browser remembers otherwise. */
 function storedTools(): ToolSwitches {
   const saved = readJson<Partial<ToolSwitches>>(STORAGE_KEYS.tools);
-  const tools = { artifacts: true, ask: true, web: true };
+  const tools = { artifacts: true, ask: true, web: true, sandbox: true };
   for (const { key } of TOOL_GROUPS) if (typeof saved?.[key] === 'boolean') tools[key] = saved[key];
   return tools;
 }

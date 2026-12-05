@@ -87,6 +87,10 @@ The backend's conventions are in [backend/AGENTS.md](../backend/AGENTS.md), the 
 The UI is built into `frontend/dist`, which the executable embeds, so build it before any `go build`, `go vet` or
 `go test`: `cd frontend && npm ci && npm run build`.
 
+`run_command`'s machines boot `frontend/public/sandbox/klean.erofs`, which is not in git: build it once with
+`./scripts/build-sandbox.sh` (Linux, with podman or docker), and again after changing its package list or the
+`unkernel` version. Without it the UI works, but every command fails. The release workflow builds it in its own job.
+
 | npm script | What it does |
 |---|---|
 | `npm run dev` | Vite with hot reload; `/api` goes to the backend on :8787 (`go run ./backend --no-browser`) |

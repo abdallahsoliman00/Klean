@@ -66,9 +66,32 @@ jobs:
       - name: go test
         run: go test ./...
 
+  # run_command's root file system, built once and shipped in every build.
+  sandbox:
+    name: sandbox image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the image
+        run: (cd frontend && npm ci) && CONTAINER=docker ./scripts/build-sandbox.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandbox
+          path: frontend/public/sandbox/klean.erofs
+          if-no-files-found: error
+          retention-days: 1
+
   build:
     name: build ${{ matrix.goos }}/${{ matrix.goarch }}
-    needs: test
+    needs: [test, sandbox]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -93,6 +116,12 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+
+      # run_command's root file system (sandbox job), which the frontend build ships
+      - uses: actions/download-artifact@v4
+        with:
+          name: sandbox
+          path: frontend/public/sandbox
 
       # go vet, go test and go build all compile the embedded UI, so build it first
       - name: Build the frontend
@@ -143,7 +172,7 @@ jobs:
 
   desktop:
     name: desktop ${{ matrix.os }}
-    needs: test
+    needs: [test, sandbox]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -171,6 +200,12 @@ jobs:
           cache-dependency-path: |
             frontend/package-lock.json
             desktop/package-lock.json
+
+      # run_command's root file system (sandbox job), which the frontend build ships
+      - uses: actions/download-artifact@v4
+        with:
+          name: sandbox
+          path: frontend/public/sandbox
 
       - name: Build the app
         env:

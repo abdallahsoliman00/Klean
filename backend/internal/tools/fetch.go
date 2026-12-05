@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"syscall"
+	"time"
 	"unicode/utf8"
 
 	"golang.org/x/net/html/charset"
@@ -65,11 +66,23 @@ func guardDial(network, address string, _ syscall.RawConn) error {
 	return nil
 }
 
-func newFetchClient(allowPrivate bool) *http.Client {
-	dialer := &net.Dialer{Timeout: config.FetchDialTimeout}
+// newDialer connects only to the public internet unless allowPrivate.
+func newDialer(allowPrivate bool, timeout time.Duration) *net.Dialer {
+	dialer := &net.Dialer{Timeout: timeout}
 	if !allowPrivate {
 		dialer.Control = guardDial
 	}
+	return dialer
+}
+
+// Dial connects to address (host:port) on the public internet, as the
+// sandbox's network does; this computer and private networks are refused.
+func (w *Web) Dial(ctx context.Context, address string) (net.Conn, error) {
+	return newDialer(w.AllowPrivate, config.WispDialTimeout).DialContext(ctx, "tcp", address)
+}
+
+func newFetchClient(allowPrivate bool) *http.Client {
+	dialer := newDialer(allowPrivate, config.FetchDialTimeout)
 	return &http.Client{
 		Timeout: config.FetchTimeout,
 		Transport: &http.Transport{

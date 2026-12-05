@@ -33,7 +33,7 @@ The UI only talks to the backend through these routes, under `/api`. Errors answ
 - `files`: `[{name, text}]`. Up to 8 text files of 512 KB each.
 - `editMessageId` to replace a message and everything after it, or `regenerate: true` to replace the last reply. Both
   also delete the artifacts the removed replies created. An edited message keeps its images and files.
-- `tools`: the enabled tool groups, a subset of `["artifacts", "ask", "web"]`. Left out, all are enabled; `[]` sends no
+- `tools`: the enabled tool groups, a subset of `["artifacts", "ask", "web", "sandbox"]`. Left out, all are enabled; `[]` sends no
   tools.
 - `answer: {callId, text}` to answer a pending `ask_user` question. No user message is created, and the model continues
   in a new assistant message. Sending an ordinary message instead closes the question as skipped.
@@ -60,5 +60,14 @@ Events, in the order they can occur:
 Assistant messages carry `parts`, the reply in the order it was produced: `{type: "text", text}` and
 `{type: "tool", id, name, args, status: "pending"|"done"|"error", result, error?}`. `content` is the text parts joined.
 `result` is `{artifactId, title, kind, language, version}` for the artifact tools, `{answer}` for `ask_user`,
-`{name}` for `use_skill`, `{query, results: [{title, url, snippet}]}` for `web_search` and `{url, title, chars}` for
-`fetch_page`. It is `null` while pending and on error.
+`{name}` for `use_skill`, `{query, results: [{title, url, snippet}]}` for `web_search`, `{url, title, chars}` for
+`fetch_page` and `{exitCode, signal, stdout, stderr}` for `run_command`. It is `null` while pending and on error.
+
+## The sandbox
+
+`run_command` runs in the open UI, not in the server. A window offers itself over the WebSocket `/api/sandbox`: the
+server sends `{type: "hello", idleMs}`, then `{type: "run", id, chatId, command, timeoutMs}` and
+`{type: "cancel", id}`, and the window answers `{type: "result", id, stdout, stderr, exitCode, signal}` or
+`{type: "result", id, error}`. The first window to connect runs every command; the others wait their turn. With no
+window open, the call fails. `/api/wisp` is the machines' network: a [Wisp](https://github.com/MercuryWorkshop/wisp-protocol)
+v1 proxy that carries TCP to the public internet only.

@@ -20,6 +20,7 @@ const (
 	AskUser        = "ask_user"
 	WebSearch      = "web_search"
 	FetchPage      = "fetch_page"
+	RunCommand     = "run_command"
 	// UseSkill is offered whenever the user has enabled skills, whatever the groups.
 	UseSkill = "use_skill"
 )
@@ -29,10 +30,11 @@ const (
 	GroupArtifacts = "artifacts"
 	GroupAsk       = "ask"
 	GroupWeb       = "web"
+	GroupSandbox   = "sandbox"
 )
 
 // AllGroups is the default when a request doesn't say which groups it wants.
-var AllGroups = []string{GroupArtifacts, GroupAsk, GroupWeb}
+var AllGroups = []string{GroupArtifacts, GroupAsk, GroupWeb, GroupSandbox}
 
 // ArtifactKinds are the values create_artifact accepts for kind.
 var ArtifactKinds = []string{"html", "svg", "markdown", "code"}
@@ -41,9 +43,7 @@ var ArtifactKinds = []string{"html", "svg", "markdown", "code"}
 // among ArtifactKinds, so a report is only ever made through its own tool.
 const KindReport = "report"
 
-func ValidGroup(g string) bool {
-	return g == GroupArtifacts || g == GroupAsk || g == GroupWeb
-}
+func ValidGroup(g string) bool { return has(AllGroups, g) }
 
 // IsWeb reports whether name is one of the tools that reach the web.
 func IsWeb(name string) bool { return name == WebSearch || name == FetchPage }
@@ -161,6 +161,22 @@ var defs = map[string][]llm.Tool{
 			}),
 		},
 	},
+	GroupSandbox: {
+		{
+			Name: RunCommand,
+			Description: "Run a shell command (sh -c) in this chat's own Linux machine and return its exit code, stdout " +
+				"and stderr. The machine is Alpine Linux on aarch64 with python3, pip, numpy, matplotlib, openpyxl, " +
+				"xlsxwriter, pypdf, python-docx, python-pptx, lxml and pillow; `sudo apk add` installs more. " +
+				"It reaches the public internet but not the user's computer or network. Commands run as `user` in " +
+				"/home/user, one after another; files persist between calls and later in the chat, but processes " +
+				"do not outlive their command. The user cannot see the machine's files: report what matters in your reply.",
+			Parameters: object([]string{"command"}, obj{
+				"command": str("The shell command. Use && to chain steps and heredocs to write files."),
+				"timeout": obj{"type": "integer", "minimum": 1, "maximum": config.MaxCommandTimeout,
+					"description": fmt.Sprintf("Seconds before the command is killed. Default %d.", config.DefaultCommandTimeout)},
+			}),
+		},
+	},
 }
 
 // Defs returns the tools of the enabled groups, in a fixed order.
@@ -196,6 +212,8 @@ var guidance = map[string]string{
 		"For anything else, pick a sensible default and mention it.",
 	GroupWeb: "Use web_search for recent or uncertain facts and fetch_page to read a result. " +
 		"When your answer relies on web results, cite the URLs you used.",
+	GroupSandbox: "Use run_command to compute, test code or process files instead of guessing results. " +
+		"The machine is emulated and slow: keep commands short and avoid needless installs.",
 }
 
 // Guidance is appended to the instructions when tools are offered. It returns

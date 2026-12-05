@@ -249,12 +249,32 @@ export const PENDING_MESSAGE_ID = 'tmp';
 
 /* ---------- tools and search ---------- */
 
-export type ToolGroup = 'artifacts' | 'ask' | 'web';
+export type ToolGroup = 'artifacts' | 'ask' | 'web' | 'sandbox';
 export const TOOL_GROUPS: readonly { key: ToolGroup; name: string; sub: string }[] = [
   { key: 'artifacts', name: 'Artifacts', sub: 'Pages, documents and code that open beside the chat' },
   { key: 'ask', name: 'Ask questions', sub: 'Let the model check with you instead of guessing' },
   { key: 'web', name: 'Web search', sub: 'Search the web and read pages' },
+  { key: 'sandbox', name: 'Run commands', sub: 'A Linux machine for each chat, with Python' },
 ];
+
+/* ---------- run_command's machines (api/sandbox.ts) ---------- */
+
+export const SANDBOX = {
+  /** The WebSocket the backend sends commands over, and the machines' network (Wisp), under API_PREFIX. */
+  path: '/sandbox',
+  wispPath: '/wisp',
+  /** The root file system (scripts/build-sandbox.sh), relative to the page. */
+  image: 'sandbox/klean.erofs',
+  /** A chat's disk, in the browser's private file system. It takes space only as it fills. */
+  diskName: (chatId: string) => `klean-${chatId}`,
+  diskBytes: 4 * 1024 ** 3,
+  /** Most bytes of stdout and of stderr a command may print; past it the command is killed. */
+  maxOutputBytes: 8 * 1024 ** 2,
+  /** How long a machine has to power off before it is stopped. */
+  shutdownMs: 10_000,
+  /** Wait before connecting again when the backend goes away. */
+  reconnectMs: 3_000,
+} as const;
 
 export const SEARCH_PROVIDERS = [
   { id: 'duckduckgo', name: 'DuckDuckGo', sub: 'Works straight away, no key needed' },

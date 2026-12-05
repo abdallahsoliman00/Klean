@@ -10,7 +10,7 @@
 //
 // When the request offers tools, a trigger word in the last user message
 // makes it call one: /artifact, /code, /svg, /report, /skill <name>, /update,
-// /ask, /search, /fetch
+// /ask, /search, /fetch, /run <command>
 // (see triggers below). Once the call's output comes back it answers in text.
 // /loop and /webloop call a tool on every request and never finish, NOTOOLS
 // rejects any request that carries tools with a 400.
@@ -280,6 +280,9 @@ var triggers = []struct {
 	}},
 	{"/search", "web_search", func(in input) map[string]any {
 		return map[string]any{"query": after(in.lastUser, "/search", "klean chat ui")}
+	}},
+	{"/run", "run_command", func(in input) map[string]any {
+		return map[string]any{"command": after(in.lastUser, "/run", "echo hello")}
 	}},
 	{"/webloop", "web_search", func(input) map[string]any {
 		return map[string]any{"query": "loop"}

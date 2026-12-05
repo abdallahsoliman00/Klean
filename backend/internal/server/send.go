@@ -60,7 +60,7 @@ func toolGroups(requested *[]string) ([]string, error) {
 	}
 	for _, g := range *requested {
 		if !tools.ValidGroup(g) {
-			return nil, errorf(http.StatusUnprocessableEntity, "tools may only contain artifacts, ask and web.")
+			return nil, errorf(http.StatusUnprocessableEntity, "tools may only contain artifacts, ask, web and sandbox.")
 		}
 	}
 	return *requested, nil

@@ -27,11 +27,15 @@ export default defineConfig({
   // relative asset URLs, so `--frontend <folder>` and the embedded copy both work
   base: './',
   build: {
-    // one bundle is fine for a local app; highlight.js alone is most of it. The other chunk is
-    // html2pdf.js, fetched only when a report is downloaded as a PDF.
-    chunkSizeWarningLimit: 1000,
+    // one bundle is fine for a local app; highlight.js alone is most of it. The other chunks are
+    // html2pdf.js, fetched only when a report is downloaded as a PDF, and unkernel's SDK (about
+    // 1.2 MB), fetched at a chat's first run_command.
+    chunkSizeWarningLimit: 1200,
   },
   server: {
-    proxy: { [API_PREFIX]: DEV_BACKEND_URL },
+    // ws: the sandbox's command channel and network are WebSockets
+    proxy: { [API_PREFIX]: { target: DEV_BACKEND_URL, ws: true } },
   },
+  // unkernel finds its kernel and worker next to its own modules, which pre-bundling would move
+  optimizeDeps: { exclude: ['unkernel'] },
 });

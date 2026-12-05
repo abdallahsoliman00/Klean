@@ -35,6 +35,8 @@ type Server struct {
 	closed bool
 	active sync.WaitGroup // one for every run that hasn't ended
 
+	sandbox sandboxHub // the window that runs run_command; see sandbox.go
+
 	upd updateCache // see update.go
 	// noUpdates: something else (the desktop app) updates Klean.
 	noUpdates bool
@@ -110,6 +112,9 @@ func New(db *store.DB, static fs.FS, corsOrigins string, opts ...Option) *Server
 	mux.HandleFunc("PATCH /api/settings", s.updateSettings)
 	mux.HandleFunc("GET /api/update", s.checkUpdate)
 	mux.HandleFunc("POST /api/update", s.applyUpdate)
+
+	mux.HandleFunc("GET "+config.SandboxPath, s.serveSandbox)
+	mux.HandleFunc("GET "+config.WispPath, s.serveWisp)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "Not found.")

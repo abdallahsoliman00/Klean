@@ -2,6 +2,7 @@ package tools
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -70,6 +71,17 @@ func clip(s string, max int) string {
 		return string(r[:max]) + "…"
 	}
 	return s
+}
+
+// ClipMiddle shortens s to about max characters, keeping its start and end,
+// where a command's output usually says what happened.
+func ClipMiddle(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	half := max / 2
+	return fmt.Sprintf("%s\n[… %d characters left out …]\n%s", string(r[:half]), len(r)-2*half, string(r[len(r)-half:]))
 }
 
 // skipped elements hold nothing a reader would call the page's text.

@@ -164,7 +164,7 @@ func TestSearchProviders(t *testing.T) {
 }
 
 func TestDefsAndGuidance(t *testing.T) {
-	if n := len(Defs(AllGroups)); n != 7 {
+	if n := len(Defs(AllGroups)); n != 8 {
 		t.Fatalf("%d tools", n)
 	}
 	if Defs(nil) != nil || Guidance(nil) != "" {

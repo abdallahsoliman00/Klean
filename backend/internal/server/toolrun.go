@@ -106,6 +106,8 @@ func (t *turn) dispatch(ctx context.Context, name string, part *store.Part) (out
 		return t.askUser(part)
 	case tools.WebSearch:
 		return t.webSearch(ctx, part.Args)
+	case tools.RunCommand:
+		return t.runCommand(ctx, part.Args)
 	default:
 		return t.fetchPage(ctx, part.Args)
 	}

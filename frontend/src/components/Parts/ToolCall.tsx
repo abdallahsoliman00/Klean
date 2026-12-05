@@ -3,6 +3,7 @@ import type { ToolPart } from '../../types';
 import { AlertIcon, CheckIcon, SkillIcon, SpinnerIcon } from '../common/icons';
 import { ArtifactCard } from './ArtifactCard';
 import { AskCard } from './AskCard';
+import { CommandCall } from './CommandCall';
 import { FetchCall } from './FetchCall';
 import { SearchCall } from './SearchCall';
 import { ToolRow } from './ToolRow';
@@ -15,6 +16,7 @@ const FAILURES: Record<string, string> = {
   create_report: 'Couldn’t write the report',
   use_skill: 'Couldn’t load the skill',
   ask_user: 'Couldn’t ask the question',
+  run_command: 'The command didn’t run',
 };
 
 /** Picks the view for a tool call. A call without a status is still running. */
@@ -26,6 +28,8 @@ export function ToolCall({ part: p }: { part: ToolPart }) {
       return <SearchCall part={p} running={running} />;
     case 'fetch_page':
       return <FetchCall part={p} running={running} />;
+    case 'run_command':
+      return <CommandCall part={p} running={running} />;
     case 'create_artifact':
     case 'update_artifact':
     case 'edit_artifact':

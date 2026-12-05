@@ -33,6 +33,7 @@ export interface ToolArgs {
   multiple?: boolean;
   options?: { label: string; description?: string }[];
   name?: string;
+  command?: string;
 }
 
 export interface SearchResult {
@@ -54,6 +55,11 @@ export interface ToolResult {
   version?: number;
   answer?: string;
   name?: string;
+  stdout?: string;
+  stderr?: string;
+  /** run_command: null when a signal ended the command. */
+  exitCode?: number | null;
+  signal?: number | null;
 }
 
 export interface TextPart {

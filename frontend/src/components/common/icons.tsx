@@ -39,6 +39,9 @@ export const PlusIcon = (p: IconProps) => (
 export const SearchIcon = (p: IconProps) => (
   <Line {...p}><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" strokeLinecap="round" /></Line>
 );
+export const TerminalIcon = (p: IconProps) => (
+  <Line {...p} strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="12" height="10" rx="2" /><path d="M5 6.5L7 8.2 5 10M8.5 10H11" /></Line>
+);
 export const PageIcon = (p: IconProps) => (
   <Line {...p} strokeLinecap="round" strokeLinejoin="round"><path d="M4 2.5h5.5L12 5v8.5H4z" /><path d="M6.2 7.5h3.6M6.2 10.2h3.6" /></Line>
 );

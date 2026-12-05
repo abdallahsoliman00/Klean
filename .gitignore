@@ -15,3 +15,6 @@
 /desktop/lib/
 /desktop/dist/
 /desktop/binaries/
+
+# run_command's root file system: scripts/build-sandbox.sh
+/frontend/public/sandbox/
