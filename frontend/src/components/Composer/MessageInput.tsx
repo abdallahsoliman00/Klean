@@ -35,6 +35,13 @@ export function MessageInput({ text, setText, placeholder, onSend }: Props) {
     pendingFocus.current = null;
   });
 
+  /** The space under the text is part of the field: a click there lands at the end of it. */
+  const focusEnd = (e: React.MouseEvent) => {
+    if (e.target !== e.currentTarget) return;
+    e.preventDefault();
+    focus(blocks.length - 1, blocks[blocks.length - 1].value.length);
+  };
+
   const update = (next: Block[], focusAt?: [number, number]) => {
     const t = serializeBlocks(next);
     setState({ text: t, blocks: next });
@@ -104,7 +111,7 @@ export function MessageInput({ text, setText, placeholder, onSend }: Props) {
   };
 
   return (
-    <div className="input-blocks">
+    <div className="input-blocks" onMouseDown={focusEnd}>
       {blocks.map((b, i) => {
         const field = (
           <AutoTextarea

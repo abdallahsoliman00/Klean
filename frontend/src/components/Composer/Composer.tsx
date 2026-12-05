@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { useComposerGlide } from '../../hooks/useComposerGlide';
 import { composerInput } from '../../lib/focus';
 import { dataUrl } from '../../lib/images';
 import { getStore, useStore } from '../../store';
@@ -10,7 +11,7 @@ import { SystemPromptChip } from './SystemPromptChip';
 import { MessageInput } from './MessageInput';
 import { ToolsChip } from './ToolsChip';
 
-/** The message box at the bottom. Enter sends (Ctrl+Enter from a code block), Shift+Enter adds a line; while a reply streams, the button stops it.
+/** The message box: in the middle of a new chat, at the bottom once there are messages. Enter sends (Ctrl+Enter from a code block), Shift+Enter adds a line; while a reply streams, the button stops it.
     Images and text files are attached with the button, by pasting, or by dropping them anywhere on the app. */
 export function Composer({ showJump, onJump }: { showJump: boolean; onJump: () => void }) {
   const text = useStore((s) => s.composerText);
@@ -22,6 +23,8 @@ export function Composer({ showJump, onJump }: { showJump: boolean; onJump: () =
   const attaching = useStore((s) => s.attaching);
   const { send, stop, attachFiles, removeAttachment, removeFile, setAttachments } = getStore();
   const picker = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLFormElement>(null);
+  useComposerGlide(box);
   const ready = !!model && !attaching && (!!text.trim() || attachments.length > 0 || attachedFiles.length > 0);
 
   const submit = (e?: React.FormEvent) => {
@@ -44,7 +47,7 @@ export function Composer({ showJump, onJump }: { showJump: boolean; onJump: () =
           <ArrowDownIcon />
           Jump to latest
         </button>
-        <form className="box" onSubmit={submit}>
+        <form className="box" ref={box} onSubmit={submit}>
           <label className="sr" htmlFor="input">
             Message
           </label>

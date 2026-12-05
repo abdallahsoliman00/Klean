@@ -1,10 +1,14 @@
+import { useRef } from 'react';
+import { useFlyAway } from '../../hooks/useFlyAway';
 import { useStore } from '../../store';
 
-/** The empty chat: a nudge to add a provider, or a few starter prompts. */
+/** The empty chat: a nudge to add a provider, or a greeting. */
 export function Welcome() {
   const providers = useStore((s) => s.providers);
   const sel = useStore((s) => s.sel);
   const openSettings = useStore((s) => s.openSettings);
+  const greeting = useRef<HTMLDivElement>(null);
+  useFlyAway(greeting);
 
   if (!providers.length) {
     return (
@@ -19,7 +23,7 @@ export function Welcome() {
   }
   const provider = providers.find((p) => p.id === sel.providerId);
   return (
-    <div className="welcome">
+    <div className="welcome" ref={greeting}>
       <h1>What are we working on?</h1>
       <p>{sel.model ? `You're talking to ${sel.model} on ${provider ? provider.name : ''}. Switch any time with Ctrl+K.` : 'Pick a model to begin.'}</p>
     </div>
