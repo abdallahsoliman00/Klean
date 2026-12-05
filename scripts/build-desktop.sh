@@ -1,15 +1,13 @@
 #!/usr/bin/env sh
 # Builds the Klean desktop app: Klean in its own window, with no terminal and no browser tab.
 #
-#   ./scripts/build-desktop.sh                 the app for this computer, ready to hand out, in
-#                                              desktop/src-tauri/target/release/bundle/
-#   ./scripts/build-desktop.sh --debug         a quicker debug build (extra arguments go to `tauri build`)
-#   ./scripts/build-desktop.sh --sidecar-only  only the Go server the app runs (check.sh uses this)
+#   ./scripts/build-desktop.sh                 the app for this computer, ready to hand out, in desktop/dist/
+#   ./scripts/build-desktop.sh --dir           a quicker, unpacked build (extra arguments go to `electron-builder`)
+#   ./scripts/build-desktop.sh --sidecar-only  only the Go server the app runs, for `npm start` in desktop/
 #
-# KLEAN_TARGET builds for another Rust target triple (e.g. aarch64-apple-darwin), and
-# KLEAN_VERSION stamps the Go server with a version; the release workflow sets both.
-# Needs Go 1.26+, Node.js 24+ and Rust (https://rustup.rs). On Linux it also needs WebKitGTK:
-# see https://v2.tauri.app/start/prerequisites/
+# KLEAN_ARCH builds for other architectures (x64 or arm64, or both: "x64 arm64"), and
+# KLEAN_VERSION stamps the app and the Go server with a version; the release workflow sets both.
+# Needs Go 1.26+ and Node.js 24+.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -23,20 +21,14 @@ fi
 
 command -v go >/dev/null 2>&1 || die "Go isn't installed. Get Go 1.26 or newer from https://go.dev/dl/"
 command -v npm >/dev/null 2>&1 || die "Node.js isn't installed. Get Node.js 24 or newer from https://nodejs.org/"
-command -v cargo >/dev/null 2>&1 || die "Rust isn't installed. Get it from https://rustup.rs/"
 
-target=${KLEAN_TARGET:-$(rustc -vV | sed -n 's/^host: //p')}
-case "$target" in
-  x86_64-*) goarch=amd64 ;;
-  aarch64-*) goarch=arm64 ;;
-  *) die "Unsupported target $target" ;;
-esac
+archs=${KLEAN_ARCH:-$(node -p process.arch)}
 ext=
-case "$target" in
-  *-apple-darwin) goos=darwin ;;
-  *-windows-*) goos=windows; ext=.exe ;;
-  *-linux-*) goos=linux ;;
-  *) die "Unsupported target $target" ;;
+case "$(node -p process.platform)" in
+  darwin) goos=darwin ;;
+  win32) goos=windows; ext=.exe ;;
+  linux) goos=linux ;;
+  *) die "Unsupported platform $(node -p process.platform)" ;;
 esac
 
 # The Go server embeds frontend/dist.
@@ -45,17 +37,25 @@ if [ "$sidecar_only" = 0 ] || [ ! -f frontend/dist/index.html ]; then
   (cd frontend && npm run build)
 fi
 
-# Tauri ships desktop/src-tauri/binaries/klean-server-<target> beside the app as klean-server.
+# electron-builder ships desktop/binaries/klean-server-<arch> in the app's resources as klean-server.
 ldflags="-s -w"
 [ -n "${KLEAN_VERSION:-}" ] && ldflags="$ldflags -X klean/backend/internal/config.Version=${KLEAN_VERSION#v}"
-out="desktop/src-tauri/binaries/klean-server-$target$ext"
-mkdir -p desktop/src-tauri/binaries
-echo "building $out"
-CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags "$ldflags" -o "$out" ./backend
+mkdir -p desktop/binaries
+for arch in $archs; do
+  case "$arch" in
+    x64) goarch=amd64 ;;
+    arm64) goarch=arm64 ;;
+    *) die "Unsupported architecture $arch" ;;
+  esac
+  out="desktop/binaries/klean-server-$arch$ext"
+  echo "building $out"
+  CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags "$ldflags" -o "$out" ./backend
+  set -- "--$arch" "$@"
+done
 [ "$sidecar_only" = 1 ] && exit 0
 
 [ -d desktop/node_modules ] || (cd desktop && npm ci)
-if [ -n "${KLEAN_TARGET:-}" ]; then
-  set -- --target "$target" "$@"
+if [ -n "${KLEAN_VERSION:-}" ]; then
+  set -- "-c.extraMetadata.version=${KLEAN_VERSION#v}" "$@"
 fi
-(cd desktop && npx tauri build "$@")
+(cd desktop && npm run build && npx electron-builder --publish never "$@")

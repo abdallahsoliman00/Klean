@@ -59,33 +59,23 @@ echo.
 echo ==^> Go tests
 go test ./... || goto :error
 
-where cargo >nul 2>nul || goto :norust
-rem Tauri won't compile the app without the server it ships.
-echo.
-echo ==^> Desktop server build (go build)
-call "%~dp0build-desktop.bat" --sidecar-only || goto :error
+if not exist desktop\node_modules (
+  echo.
+  echo ==^> Installing desktop app dependencies (npm ci)
+  cmd /c "cd desktop && npm ci" || goto :error
+)
 
 echo.
-echo ==^> Rust formatting (rustfmt)
+echo ==^> Desktop app lint (oxlint)
 if defined FIX (
-  cmd /c "cd desktop\src-tauri && cargo fmt" || goto :error
+  cmd /c "cd desktop && npm run lint -- --fix" || goto :error
 ) else (
-  cmd /c "cd desktop\src-tauri && cargo fmt --check" || goto :rustfmt
+  cmd /c "cd desktop && npm run lint" || goto :error
 )
 
 echo.
-echo ==^> Rust lint and type check (clippy)
-if defined FIX (
-  cmd /c "cd desktop\src-tauri && cargo clippy --locked --all-targets --fix --allow-dirty --allow-staged" || goto :error
-)
-cmd /c "cd desktop\src-tauri && cargo clippy --locked --all-targets -- -D warnings" || goto :error
-goto :done
-
-:norust
-echo.
-echo ==^> Desktop app (Rust): skipped, Rust isn't installed (https://rustup.rs/)
-
-:done
+echo ==^> Desktop app type check (tsc)
+cmd /c "cd desktop && npm run typecheck" || goto :error
 
 echo.
 echo All checks passed.
@@ -96,9 +86,6 @@ echo Go isn't installed. Get Go 1.26 or newer from https://go.dev/dl/
 exit /b 1
 :nonode
 echo Node.js isn't installed. Get Node.js 24 or newer from https://nodejs.org/
-exit /b 1
-:rustfmt
-echo Not rustfmt'd; run scripts\check.bat --fix
 exit /b 1
 :error
 exit /b 1

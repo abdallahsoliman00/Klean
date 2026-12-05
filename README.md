@@ -33,8 +33,8 @@ the same place, so you can switch between them.
 
 - **The desktop app** (`Klean_…`): Klean in its own window, with no terminal and no browser tab. Closing the window
   stops Klean, and it updates itself. Download one file and open it: `Klean_…_x64-setup.exe` on Windows (it installs for
-  you alone, no admin needed), `Klean_…_aarch64.dmg` (Apple Silicon) or `Klean_…_x64.dmg` (Intel) on macOS, and
-  `Klean_…_amd64.AppImage` on Linux (make it executable first).
+  you alone, no admin needed), `Klean_…_arm64.dmg` (Apple Silicon) or `Klean_…_x64.dmg` (Intel) on macOS, and
+  `Klean_…_x86_64.AppImage` on Linux (make it executable first).
 - **The single executable** (`klean_…`): one file, nothing to install. It opens a small terminal window and shows Klean
   in your browser at **http://localhost:8787**; closing that window stops Klean. It's recommended to move the window to
   a separate desktop so that you don't close it by accident, or to run Klean from a terminal multiplexer instead (tmux

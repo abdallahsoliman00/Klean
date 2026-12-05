@@ -2,14 +2,13 @@
 #Requires -Version 5.1
 # Builds the Klean desktop app: Klean in its own window, with no terminal and no browser tab.
 #
-#   ./scripts/build-desktop.ps1                 the app for this computer, ready to hand out, in
-#                                               desktop/src-tauri/target/release/bundle/
-#   ./scripts/build-desktop.ps1 --debug         a quicker debug build (extra arguments go to `tauri build`)
-#   ./scripts/build-desktop.ps1 --sidecar-only  only the Go server the app runs (check.ps1 uses this)
+#   ./scripts/build-desktop.ps1                 the app for this computer, ready to hand out, in desktop/dist/
+#   ./scripts/build-desktop.ps1 --dir           a quicker, unpacked build (extra arguments go to `electron-builder`)
+#   ./scripts/build-desktop.ps1 --sidecar-only  only the Go server the app runs, for `npm start` in desktop/
 #
-# KLEAN_TARGET builds for another Rust target triple (e.g. aarch64-pc-windows-msvc), and
-# KLEAN_VERSION stamps the Go server with a version.
-# Needs Go 1.26+, Node.js 24+ and Rust (https://rustup.rs).
+# KLEAN_ARCH builds for other architectures (x64 or arm64, or both: "x64 arm64"), and
+# KLEAN_VERSION stamps the app and the Go server with a version.
+# Needs Go 1.26+ and Node.js 24+.
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 
@@ -28,14 +27,10 @@ if ($sidecarOnly) { $rest = @($rest | Select-Object -Skip 1) }
 
 if (-not (Get-Command go -ErrorAction SilentlyContinue)) { Die "Go isn't installed. Get Go 1.26 or newer from https://go.dev/dl/" }
 if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { Die "Node.js isn't installed. Get Node.js 24 or newer from https://nodejs.org/" }
-if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { Die "Rust isn't installed. Get it from https://rustup.rs/" }
 
-$target = $env:KLEAN_TARGET
-if (-not $target) {
-    $target = (rustc -vV | Select-String '^host: (.+)$').Matches[0].Groups[1].Value
-}
-$goarch = switch -Wildcard ($target) { 'x86_64-*' { 'amd64' } 'aarch64-*' { 'arm64' } default { Die "Unsupported target $target" } }
-$goos = switch -Wildcard ($target) { '*-apple-darwin' { 'darwin' } '*-windows-*' { 'windows' } '*-linux-*' { 'linux' } default { Die "Unsupported target $target" } }
+$archs = if ($env:KLEAN_ARCH) { $env:KLEAN_ARCH -split '\s+' | Where-Object { $_ } } else { @(node -p process.arch) }
+$platform = node -p process.platform
+$goos = switch ($platform) { 'darwin' { 'darwin' } 'win32' { 'windows' } 'linux' { 'linux' } default { Die "Unsupported platform $platform" } }
 $ext = if ($goos -eq 'windows') { '.exe' } else { '' }
 
 # The Go server embeds frontend/dist.
@@ -50,26 +45,31 @@ if (-not $sidecarOnly -or -not (Test-Path frontend/dist/index.html)) {
     }
 }
 
-# Tauri ships desktop/src-tauri/binaries/klean-server-<target> beside the app as klean-server.
+# electron-builder ships desktop/binaries/klean-server-<arch> in the app's resources as klean-server.
 $ldflags = '-s -w'
 if ($env:KLEAN_VERSION) { $ldflags += " -X klean/backend/internal/config.Version=$($env:KLEAN_VERSION.TrimStart('v'))" }
-$out = "desktop/src-tauri/binaries/klean-server-$target$ext"
-New-Item -ItemType Directory -Force desktop/src-tauri/binaries | Out-Null
-Write-Host "building $out"
+New-Item -ItemType Directory -Force desktop/binaries | Out-Null
 $env:CGO_ENABLED = '0'
 $env:GOOS = $goos
-$env:GOARCH = $goarch
-go build -trimpath -ldflags $ldflags -o $out ./backend
-Assert-LastExit "go build $out"
+foreach ($arch in $archs) {
+    $env:GOARCH = switch ($arch) { 'x64' { 'amd64' } 'arm64' { 'arm64' } default { Die "Unsupported architecture $arch" } }
+    $out = "desktop/binaries/klean-server-$arch$ext"
+    Write-Host "building $out"
+    go build -trimpath -ldflags $ldflags -o $out ./backend
+    Assert-LastExit "go build $out"
+    $rest = @("--$arch") + $rest
+}
 Remove-Item Env:GOOS, Env:GOARCH
 if ($sidecarOnly) { exit 0 }
 
 Push-Location desktop
 try {
     if (-not (Test-Path node_modules)) { npm ci; Assert-LastExit 'npm ci' }
-    if ($env:KLEAN_TARGET) { $rest = @('--target', $target) + $rest }
-    npx tauri build @rest
-    Assert-LastExit 'tauri build'
+    if ($env:KLEAN_VERSION) { $rest = @("-c.extraMetadata.version=$($env:KLEAN_VERSION.TrimStart('v'))") + $rest }
+    npm run build
+    Assert-LastExit 'Desktop build'
+    npx electron-builder --publish never @rest
+    Assert-LastExit 'electron-builder'
 } finally {
     Pop-Location
 }

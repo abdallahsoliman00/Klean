@@ -1,0 +1,44 @@
+# How scripts/build-desktop builds the app: a setup .exe on Windows, a .dmg on
+# macOS (and the .zip its updater downloads) and an AppImage on Linux.
+appId: io.github.abdallahsoliman00.klean
+productName: Klean
+artifactName: ${productName}_${version}_${arch}.${ext}
+directories:
+  output: dist
+  buildResources: icons
+files:
+  - lib/**
+  - loading/**
+  - icons/icon.png
+  - package.json
+# Where the updater looks for latest*.yml, published with each release.
+publish:
+  provider: generic
+  url: https://github.com/abdallahsoliman00/Klean/releases/latest/download
+# The Go server, built by scripts/build-desktop into binaries/, ships in the
+# app's resources as klean-server (sidecar.ts).
+win:
+  target: nsis
+  extraResources:
+    - from: binaries/klean-server-${arch}.exe
+      to: klean-server.exe
+  icon: icons/icon.ico
+nsis:
+  # installs for the current user alone, no admin needed
+  oneClick: true
+  perMachine: false
+  artifactName: ${productName}_${version}_${arch}-setup.${ext}
+mac:
+  target: [dmg, zip]
+  extraResources: &server
+    - from: binaries/klean-server-${arch}
+      to: klean-server
+  icon: icons/icon.icns
+  category: public.app-category.productivity
+  # ad-hoc signed: not signed by Apple yet
+  identity: "-"
+linux:
+  target: AppImage
+  extraResources: *server
+  icon: icons/icon.png
+  category: Utility
