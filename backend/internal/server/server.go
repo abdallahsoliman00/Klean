@@ -120,7 +120,11 @@ func New(db *store.DB, static fs.FS, corsOrigins string, opts ...Option) *Server
 		fail(w, http.StatusNotFound, "Not found.")
 	})
 	if static != nil {
-		mux.Handle("/", http.FileServer(http.FS(static)))
+		files := http.FileServer(http.FS(static))
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			isolate(w.Header())
+			files.ServeHTTP(w, r)
+		})
 	}
 	var h http.Handler = mux
 	if s.token != "" {
@@ -185,6 +189,13 @@ func decodeLimit(r *http.Request, dst any, maxBytes int64) error {
 		return errorf(http.StatusUnprocessableEntity, "The request body isn't valid JSON for this endpoint: %v", err)
 	}
 	return nil
+}
+
+// isolate makes the UI cross-origin isolated: run_command's machines (unkernel) need SharedArrayBuffer.
+// credentialless rather than require-corp, so artifacts can still load scripts and images from CDNs.
+func isolate(h http.Header) {
+	h.Set("Cross-Origin-Opener-Policy", "same-origin")
+	h.Set("Cross-Origin-Embedder-Policy", "credentialless")
 }
 
 func cors(next http.Handler, origins string) http.Handler {

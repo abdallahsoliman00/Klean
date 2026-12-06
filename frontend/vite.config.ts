@@ -22,6 +22,9 @@ function themeConstants(): Plugin {
   };
 }
 
+/** The same headers the backend serves the UI with (server.go's isolate): unkernel needs SharedArrayBuffer. */
+const CROSS_ORIGIN_ISOLATION = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' };
+
 export default defineConfig({
   plugins: [react(), themeConstants()],
   // relative asset URLs, so `--frontend <folder>` and the embedded copy both work
@@ -35,7 +38,9 @@ export default defineConfig({
   server: {
     // ws: the sandbox's command channel and network are WebSockets
     proxy: { [API_PREFIX]: { target: DEV_BACKEND_URL, ws: true } },
+    headers: CROSS_ORIGIN_ISOLATION,
   },
+  preview: { headers: CROSS_ORIGIN_ISOLATION },
   // unkernel finds its kernel and worker next to its own modules, which pre-bundling would move
   optimizeDeps: { exclude: ['unkernel'] },
 });

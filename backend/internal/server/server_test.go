@@ -589,8 +589,14 @@ func TestServesEmbeddedFrontend(t *testing.T) {
 	if !ok || !strings.HasSuffix(script, ".js") || get("/assets/"+script) == "" {
 		t.Errorf("bundle script %q not served", script)
 	}
+	// run_command's machines need a cross-origin isolated page
+	res, _ := http.Get(srv.URL + "/")
+	res.Body.Close()
+	if res.Header.Get("Cross-Origin-Opener-Policy") != "same-origin" || res.Header.Get("Cross-Origin-Embedder-Policy") != "credentialless" {
+		t.Errorf("page not cross-origin isolated: %v", res.Header)
+	}
 	var health map[string]any
-	res, _ := http.Get(srv.URL + "/api/health")
+	res, _ = http.Get(srv.URL + "/api/health")
 	_ = json.NewDecoder(res.Body).Decode(&health)
 	res.Body.Close()
 	if health["app"] != config.AppID {
