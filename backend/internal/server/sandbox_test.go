@@ -104,12 +104,12 @@ func (w *fakeWindow) answer(m map[string]any) map[string]any {
 		return out
 	}
 	switch {
-	case strings.HasSuffix(cmd, "ls -1A '"+config.UploadsDir+"'"):
-		res["stdout"] = strings.Join(under(config.UploadsDir), "\n")
 	case strings.Contains(cmd, "sha256sum"):
+		dir := cmd[strings.LastIndex(cmd, "cd '")+4:]
+		dir = dir[:strings.Index(dir, "'")]
 		var hashes, sizes strings.Builder
-		for _, p := range under(config.OutputsDir) {
-			data := w.files[config.OutputsDir+"/"+p]
+		for _, p := range under(dir) {
+			data := w.files[dir+"/"+p]
 			fmt.Fprintf(&hashes, "%x  ./%s\n", sha256.Sum256(data), p)
 			fmt.Fprintf(&sizes, "%d ./%s\n", len(data), p)
 		}
@@ -241,6 +241,30 @@ func TestUploadsReachTheSandbox(t *testing.T) {
 	_ = mw.Close()
 	if res, _ := http.Post(e.api.URL+"/api/uploads", mw.FormDataContentType(), &form); res.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("fake docx: %d", res.StatusCode)
+	}
+}
+
+func TestImagesAndTextFilesReachTheSandbox(t *testing.T) {
+	e := setupTools(t)
+	w := startWindow(t, e, func(string, map[string][]byte) (string, int) { return "", 0 })
+
+	e.say("/run ls", map[string]any{"images": []any{imageOf("image/png", pngBytes)},
+		"files": []any{map[string]string{"name": "notes.txt", "text": "first"}}})
+	e.say("/run ls", map[string]any{"images": []any{imageOf("image/jpeg", jpegBytes)},
+		"files": []any{map[string]string{"name": "notes.txt", "text": "second"}}})
+	for name, want := range map[string][]byte{
+		"image-1.png": pngBytes, "image-2.jpg": jpegBytes, "notes.txt": []byte("first"), "notes (2).txt": []byte("second"),
+	} {
+		if got := w.files[config.UploadsDir+"/"+name]; !bytes.Equal(got, want) {
+			t.Fatalf("%s in the sandbox: %q", name, got)
+		}
+	}
+	requests := e.fake.Requests()
+	raw, _ := json.Marshal(requests[len(requests)-1]["input"])
+	for _, line := range []string{"[Uploaded file: /workspace/uploads/image-1.png]", "[Uploaded file: /workspace/uploads/notes (2).txt]"} {
+		if !strings.Contains(string(raw), line) {
+			t.Fatalf("model input lacks %q: %s", line, raw)
+		}
 	}
 }
 

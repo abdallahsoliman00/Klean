@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
@@ -68,9 +69,11 @@ func (t *turn) helper(ctx context.Context, req execRequest) (commandResult, erro
 	return res, nil
 }
 
-// prepareWorkspace makes the workspace's folders and writes the chat's
-// uploads that the machine doesn't have yet (all of them, on a new disk).
-// It runs once per reply.
+// prepareWorkspace makes the workspace's folders and writes what the user
+// attached to the chat into the uploads folder: each file the machine doesn't
+// have yet (all of them, on a new disk), or has with other bytes (a name
+// reused after an edit removed the message that first had it). It runs once
+// per reply.
 func (t *turn) prepareWorkspace(ctx context.Context) error {
 	if t.workspaceReady {
 		return nil
@@ -78,33 +81,48 @@ func (t *turn) prepareWorkspace(ctx context.Context) error {
 	ws := files.Quote(config.WorkspaceDir)
 	res, err := t.helper(ctx, execRequest{Command: fmt.Sprintf(
 		`[ -w %[1]s ] || { sudo -n mkdir -p %[1]s && sudo -n chown "$(id -u):$(id -g)" %[1]s; } && cd %[1]s && `+
-			"mkdir -p %[2]s %[3]s %[4]s && ls -1A %[2]s",
-		ws, files.Quote(config.UploadsDir), files.Quote(config.OutputsDir), files.Quote(config.ArtifactsDir))})
+			"mkdir -p %[2]s %[3]s && %[4]s",
+		ws, files.Quote(config.OutputsDir), files.Quote(config.ArtifactsDir), files.ListCommand(config.UploadsDir))})
 	if err != nil {
 		return err
 	}
-	present := map[string]bool{}
-	for _, name := range strings.Split(res.Stdout, "\n") {
-		present[name] = true
-	}
-	uploads, err := t.s.db.ChatUploads(t.chatID)
+	present := files.ParseListing(res.Stdout)
+	history, err := t.s.db.Messages(t.chatID)
 	if err != nil {
 		return err
 	}
-	for _, u := range uploads {
-		if present[u.SandboxName] {
-			continue
-		}
-		_, data, err := t.s.db.GetUpload(u.ID)
-		if err != nil {
-			return err
-		}
-		if err := t.writeFile(ctx, config.UploadsDir+"/"+u.SandboxName, data); err != nil {
-			return err
+	imageData, err := t.s.db.ChatImageData(t.chatID)
+	if err != nil {
+		return err
+	}
+	for _, list := range sandboxFiles(history, imageData) {
+		for _, f := range list {
+			if err := t.writeUpload(ctx, f, present); err != nil {
+				return err
+			}
 		}
 	}
 	t.workspaceReady = true
 	return nil
+}
+
+// writeUpload writes an attached file into the uploads folder unless the
+// machine has it already: a document by its size, as its bytes are large
+// and only read when needed; anything else by its hash.
+func (t *turn) writeUpload(ctx context.Context, f sandboxFile, present map[string]files.Entry) error {
+	e, ok := present[f.name]
+	if ok && e.Size == f.size && (f.data == nil || e.Hash == fmt.Sprintf("%x", sha256.Sum256(f.data))) {
+		return nil
+	}
+	data := f.data
+	if f.uploadID != "" {
+		_, stored, err := t.s.db.GetUpload(f.uploadID)
+		if err != nil {
+			return err
+		}
+		data = stored
+	}
+	return t.writeFile(ctx, config.UploadsDir+"/"+f.name, data)
 }
 
 // writeFile puts data at the absolute path in the machine.

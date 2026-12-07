@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 
 	"klean/backend/internal/config"
@@ -138,7 +139,7 @@ func (s *Server) prepareSend(chatID string, body sendBody) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	out.history = historyTurns(history, len(defs) > 0, imageData)
+	out.history = historyTurns(history, len(defs) > 0, imageData, slices.Contains(groups, tools.GroupSandbox))
 
 	if len(defs) > 0 {
 		schema, _ := json.Marshal(defs)
@@ -294,12 +295,20 @@ func (s *Server) skipPendingQuestions(chatID string) error {
 // calls becomes its text and calls in the order they happened. Without tools
 // in the request the calls are left out and only the text is sent, so a chat
 // can carry on with a model or provider that has no tool support.
-// imageData holds the bytes of the chat's images by image id.
-func historyTurns(history []*store.Message, withCalls bool, imageData map[string][]byte) []prompt.Turn {
+// imageData holds the bytes of the chat's images by image id. A message's
+// documents are always listed by their path in the sandbox; its images and
+// text files, which the model also gets in the message, only when the
+// sandbox is on.
+func historyTurns(history []*store.Message, withCalls bool, imageData map[string][]byte, sandbox bool) []prompt.Turn {
 	var turns []prompt.Turn
+	inSandbox := sandboxFiles(history, imageData)
 	for _, m := range history {
 		if len(m.Parts) == 0 {
-			content := withUploads(withFiles(m.Content, m.Files), m.Uploads)
+			listed := inSandbox[m.ID]
+			if !sandbox {
+				listed = listed[:len(m.Uploads)] // documents come first
+			}
+			content := withUploads(withFiles(m.Content, m.Files), listed)
 			turns = append(turns, prompt.Turn{Role: m.Role, Content: content, Images: turnImages(m.Images, imageData)})
 			continue
 		}

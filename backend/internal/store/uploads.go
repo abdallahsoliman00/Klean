@@ -103,25 +103,6 @@ func queryUploads(q queryer, where string, args ...any) (map[string][]Upload, er
 	return out, rows.Err()
 }
 
-// ChatUploads lists every upload sent in the chat, oldest message first.
-func (d *DB) ChatUploads(chatID string) ([]Upload, error) {
-	rows, err := d.sql.Query(`SELECT u.id, u.name, u.sandbox_name, u.media_type, u.size FROM uploads u
-		JOIN messages m ON m.id = u.message_id WHERE u.chat_id = ? ORDER BY m.seq, u.position`, chatID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Upload
-	for rows.Next() {
-		var u Upload
-		if err := rows.Scan(&u.ID, &u.Name, &u.SandboxName, &u.MediaType, &u.Size); err != nil {
-			return nil, err
-		}
-		out = append(out, u)
-	}
-	return out, rows.Err()
-}
-
 // MessageUploads lists the uploads of one message.
 func (d *DB) MessageUploads(messageID string) ([]Upload, error) {
 	uploads, err := queryUploads(d.sql, "message_id = ?", messageID)

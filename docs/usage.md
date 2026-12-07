@@ -118,7 +118,7 @@ Commands run in `/workspace`, on the chat's disk:
 
 | Folder | |
 |---|---|
-| `/workspace/uploads/` | the documents you attached, by name (`report (2).docx` when a chat has two of that name) |
+| `/workspace/uploads/` | everything you attached, by name (`report (2).docx` when a chat has two of that name): documents, text files, and images as `image-1.png`, `image-2.jpg`… |
 | `/workspace/outputs/` | every file a command writes here becomes an artifact when the command ends |
 | `/workspace/artifacts/` | where `copy_artifact` puts its copies |
 

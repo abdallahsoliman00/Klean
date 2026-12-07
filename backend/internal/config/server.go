@@ -79,3 +79,9 @@ const (
 
 // ImageTypes are the media types a message's images may have.
 var ImageTypes = []string{"image/png", "image/jpeg", "image/webp", "image/gif"}
+
+// ImageExtensions is the extension an attached image is written to the sandbox with, by media type.
+var ImageExtensions = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
+
+// ImageFileName names the nth attached image of a chat in the sandbox's uploads folder, with its extension.
+const ImageFileName = "image-%d%s"
