@@ -3,6 +3,7 @@
    page stops following it (another chat is opened), until it is done or stopped. Put one of these words in a message to see
    the matching tool UI (same words as the backend's fake provider, plus a few extras marked *):
      /artifact  /code  /svg  /md*  /report  /update  /ask  /askmany*  /search  /fetch  /fail*  /skill <name>
+     /sheet  /view  /copy  (with Run commands on)
    NOIMAGES makes the model refuse a message with images, and /notools* makes it refuse tools.
    Download PDF answers 501 (no browser to render with), so the PDF is made in the page; in a chat with
    /serverpdf* in a message it returns a small PDF instead, and with /pdffail* it answers 502. */
@@ -13,6 +14,7 @@ import {
 import type { Api, AppSettings, ChatConfig, ImageInput, Message, MessageImage, PresetInput, Provider, SendCallbacks, SendResult, Skill, SkillInput, ToolPart } from '../../types';
 import { ApiError } from '../errors';
 import { artifacts, chats, images, olderVersions, presets, providers, skills, uid, type MockChat, type MockProvider } from './data';
+import { createUpload, filePreview, fileUrl, messageUploads, uploadUrl } from './files';
 import { dropArtifacts, sleep, toolParts } from './helpers';
 import { scriptedReply } from './reply';
 import { mockPdf } from './report';
@@ -185,6 +187,7 @@ export const mockApi: Api = {
       if (runs.has(id)) throw new ApiError('This chat is already writing a reply.', STATUS_CONFLICT);
       let attached = storeImages(body.images);
       let files = body.files ?? [];
+      let uploads = messageUploads(body.uploadIds);
       if (files.length > MAX_FILES_PER_MESSAGE) throw invalid(`A message can have at most ${MAX_FILES_PER_MESSAGE} files.`);
       let prompt = content || '';
       let answered: string | null = null;
@@ -202,6 +205,7 @@ export const mockApi: Api = {
           const cut = c.messages.splice(c.messages.findIndex((m) => m.id === editMessageId));
           attached = cut[0]?.images ?? []; // an edit changes the text only
           files = cut[0]?.files ?? [];
+          uploads = cut[0]?.uploads ?? [];
           dropArtifacts(cut);
         }
         if (regenerate) {
@@ -210,15 +214,15 @@ export const mockApi: Api = {
           dropArtifacts(cut);
           prompt = c.messages.at(-1)?.content || '';
         } else {
-          const um: Message = { id: uid(), role: 'user', content, images: attached, files, parts: null, createdAt: Date.now() };
+          const um: Message = { id: uid(), role: 'user', content, images: attached, files, uploads, parts: null, createdAt: Date.now() };
           c.messages.push(um);
           cb.onUser?.(um);
         }
       }
       Object.assign(c, { providerId, model, updatedAt: Date.now() });
       let titled: string | null = null;
-      if (c.title === 'New chat' && (content || attached.length)) {
-        titled = content ? content.replace(/\s+/g, ' ').slice(0, 42).trim() + (content.length > 42 ? '…' : '') : 'Image';
+      if (c.title === 'New chat' && (content || attached.length || uploads.length)) {
+        titled = content ? content.replace(/\s+/g, ' ').slice(0, 42).trim() + (content.length > 42 ? '…' : '') : (uploads[0]?.name ?? 'Image');
         c.title = titled;
       }
       // from here on the reply is written whether or not anyone follows it
@@ -270,7 +274,7 @@ export const mockApi: Api = {
       await sleep(MOCK_LATENCY.read);
       const a = artifacts.find((x) => x.id === id);
       if (!a) throw new ApiError('Artifact not found.', STATUS_NOT_FOUND);
-      return structuredClone([...(olderVersions[id] ?? []), { version: a.version, title: a.title, content: a.content, createdAt: a.updatedAt }]);
+      return structuredClone([...(olderVersions[id] ?? []), { version: a.version, title: a.title, content: a.content, file: a.file, createdAt: a.updatedAt }]);
     },
     async remove(id) {
       await sleep(MOCK_LATENCY.read);
@@ -287,6 +291,12 @@ export const mockApi: Api = {
       if (!said('/serverpdf')) throw new ApiError('No Chromium-based browser was found on this machine.', STATUS_NOT_IMPLEMENTED);
       return mockPdf(a.title);
     },
+    fileUrl: (id, version) => fileUrl(id, version ?? artifacts.find((a) => a.id === id)?.version ?? 1),
+    preview: filePreview,
+  },
+  uploads: {
+    create: createUpload,
+    url: uploadUrl,
   },
   presets: {
     async list() {

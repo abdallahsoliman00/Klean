@@ -1,7 +1,7 @@
 /* Tool call rows (search, page reads, errors) and search results */
 /* ---------- message parts: prose and tool calls in the order they happened ---------- */
 .parts>*+*{margin-top:12px}
-.parts>.trow+.trow,.parts>.trow+.tsearch,.parts>.tsearch+.trow,.parts>.tsearch+.tsearch{margin-top:2px}
+.parts>:is(.trow,.tsearch,.tcmd)+:is(.trow,.tsearch,.tcmd){margin-top:2px}
 .parts>.thinking{margin-top:4px}
 .trow{font-family:var(--ui);font-size:13px;line-height:1.45;color:var(--muted);display:flex;align-items:center;gap:8px;min-height:28px;max-width:100%}
 .trow>svg{flex-shrink:0;color:var(--faint)}
@@ -30,3 +30,29 @@ a.res:hover{background:var(--line-soft)}
 .trow .t-text.wrap{white-space:normal}
 .t-output{margin:4px 0 6px 6px;padding:8px 12px;border-left:1px solid var(--line);font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
 .t-output .t-stderr{color:var(--muted)}
+
+/* run_command: a quiet row, a box with the command and its output, and the files it made */
+.trow .t-badge{flex-shrink:0;font-size:11.5px;line-height:18px;padding:0 7px;border-radius:6px;color:var(--danger);background:var(--danger-soft);white-space:nowrap}
+.cmd-box{margin:4px 0 6px;max-width:680px;border-radius:12px;background:var(--code-bg);border:1px solid var(--line);overflow:hidden;animation:cmd-in .18s var(--ease)}
+.cmd-box.failed{border-color:color-mix(in srgb,var(--danger) 35%,var(--line));background:color-mix(in srgb,var(--danger-soft) 35%,var(--code-bg))}
+@keyframes cmd-in{from{opacity:0;transform:translateY(-3px)}}
+.cmd-code{margin:0;padding:10px 14px;font-family:var(--mono);font-size:12.5px;line-height:1.55;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
+.cmd-foot{display:flex;align-items:center;padding:4px 8px;border-top:1px solid var(--line);font-family:var(--ui);font-size:12.5px}
+.cmd-toggle{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:6px;color:var(--muted)}
+.cmd-toggle:hover{background:var(--line-soft);color:var(--ink)}
+.cmd-toggle .chev{transition:transform .2s var(--ease)}
+.cmd-toggle[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.cmd-none{padding:3px 6px;color:var(--faint)}
+.cmd-out{margin:0;padding:8px 14px 10px;border-top:1px solid var(--line);font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;animation:cmd-in .18s var(--ease)}
+.cmd-out .t-stderr{color:var(--muted)}
+.out-chips{list-style:none;margin:6px 0 4px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.out-chip{display:flex;align-items:center;gap:7px;height:30px;max-width:280px;padding:0 10px 0 8px;border-radius:8px;background:var(--raised);border:1px solid var(--line);font-family:var(--ui);font-size:12.5px;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+.out-chip svg{flex:none}
+.out-chip:hover:not(:disabled){border-color:var(--faint)}
+.out-chip.current{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.out-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.out-ver{flex:none;font-family:var(--mono);font-size:11px;color:var(--faint)}
+.out-chip.gone{background:none;border-style:dashed;cursor:default}
+.out-chip.gone .out-name{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
+.out-chip.gone svg{color:var(--faint)}
+.trow .t-name{font-weight:500;color:var(--ink)}

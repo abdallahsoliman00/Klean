@@ -6,6 +6,7 @@ kbd{font-family:var(--ui);font-size:11px;color:var(--faint);border:1px solid var
 .input:focus,.textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .textarea{resize:vertical;min-height:110px;line-height:1.5}
 .btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:9px;font-weight:500;border:1px solid var(--line);background:var(--raised);transition:background .12s,border-color .12s,transform .12s}
+a.btn{text-decoration:none;color:inherit}
 .btn:hover{border-color:var(--faint)}
 .btn:active{transform:scale(.97)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}

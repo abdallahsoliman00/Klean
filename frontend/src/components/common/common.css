@@ -21,3 +21,12 @@
 .confirm .row .btn.primary{background:var(--danger);border-color:var(--danger)}
 .update-banner{position:fixed;z-index:55;top:12px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 32px);display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--raised);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px 6px 6px 14px;font-size:13.5px;animation:toast .3s var(--ease)}
 .update-banner a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+/* file types (FileIcon): a colour each, mixed toward the text so they sit with every scheme */
+.ftype-word{color:color-mix(in srgb,#2F6FD6 80%,var(--ink))}
+.ftype-excel{color:color-mix(in srgb,#1E8A4C 80%,var(--ink))}
+.ftype-powerpoint{color:color-mix(in srgb,#D2562B 80%,var(--ink))}
+.ftype-pdf{color:color-mix(in srgb,#C9302C 80%,var(--ink))}
+.ftype-csv{color:color-mix(in srgb,#2E8C86 80%,var(--ink))}
+.ftype-image{color:color-mix(in srgb,#8456C9 80%,var(--ink))}
+.ftype-other{color:var(--muted)}
+.glyph.file{background:var(--line-soft)}

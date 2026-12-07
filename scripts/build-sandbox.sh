@@ -12,7 +12,9 @@ cd "$(dirname "$0")/.."
 
 # What goes in beyond unkernel's Alpine. python-docx and python-pptx are not packaged
 # by Alpine; both are pure Python, so their wheels are unpacked into site-packages.
-APKS="python3 py3-pip py3-matplotlib py3-numpy py3-openpyxl py3-pypdf py3-lxml py3-pillow py3-xlsxwriter py3-typing-extensions"
+# poppler-utils and rsvg-convert let view_file show PDFs and SVGs; the fonts cover
+# Latin, Greek, Cyrillic and Arabic text in made documents (CJK is left out for size).
+APKS="python3 py3-pip py3-matplotlib py3-numpy py3-pandas py3-openpyxl py3-pypdf py3-lxml py3-pillow py3-xlsxwriter py3-reportlab py3-typing-extensions poppler-utils rsvg-convert font-dejavu font-liberation font-noto font-noto-arabic"
 WHEELS="python-docx python-pptx"
 ALPINE=3.24 # unkernel's Alpine release (guest/distro/alpine/pins.sh)
 

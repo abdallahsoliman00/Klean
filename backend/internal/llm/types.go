@@ -1,6 +1,11 @@
 package llm
 
-import "klean/backend/internal/prompt"
+import (
+	"fmt"
+
+	"klean/backend/internal/config"
+	"klean/backend/internal/prompt"
+)
 
 type Model struct {
 	ID      string `json:"id"`
@@ -36,4 +41,10 @@ type Request struct {
 type Handler struct {
 	OnDelta     func(text string)
 	OnCallStart func(id, name string) // a tool call began; its arguments are still streaming
+}
+
+// callImages is the user message that shows the model the images a tool
+// call returned.
+func callImages(c *prompt.Call) prompt.Turn {
+	return prompt.Turn{Role: "user", Content: fmt.Sprintf(config.ToolImagesNote, c.Name), Images: c.Images}
 }

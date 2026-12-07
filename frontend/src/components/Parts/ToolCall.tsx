@@ -1,9 +1,10 @@
 import { domainOf } from '../../lib/urls';
 import type { ToolPart } from '../../types';
-import { AlertIcon, CheckIcon, SkillIcon, SpinnerIcon } from '../common/icons';
+import { AlertIcon, CheckIcon, EyeIcon, SkillIcon, SpinnerIcon } from '../common/icons';
 import { ArtifactCard } from './ArtifactCard';
 import { AskCard } from './AskCard';
 import { CommandCall } from './CommandCall';
+import { CopyCall } from './CopyCall';
 import { FetchCall } from './FetchCall';
 import { SearchCall } from './SearchCall';
 import { ToolRow } from './ToolRow';
@@ -16,7 +17,9 @@ const FAILURES: Record<string, string> = {
   create_report: 'Couldn’t write the report',
   use_skill: 'Couldn’t load the skill',
   ask_user: 'Couldn’t ask the question',
-  run_command: 'The command didn’t run',
+  run_command: 'Couldn’t run the command',
+  view_file: 'Couldn’t look at the file',
+  copy_artifact: 'Couldn’t copy the artifact into the sandbox',
 };
 
 /** Picks the view for a tool call. A call without a status is still running. */
@@ -30,6 +33,21 @@ export function ToolCall({ part: p }: { part: ToolPart }) {
       return <FetchCall part={p} running={running} />;
     case 'run_command':
       return <CommandCall part={p} running={running} />;
+    case 'view_file': {
+      const path = p.result?.path || p.args?.path;
+      const what = path ? <code>{path}</code> : 'a file';
+      return (
+        <ToolRow icon={running ? <SpinnerIcon /> : <EyeIcon />}>
+          <span className="t-text">
+            {running ? 'Looking at' : 'Looked at'} {what}
+            {running ? '…' : ''}
+          </span>
+          {!running && (p.result?.pages ?? 0) > 1 && <span className="t-aside">{p.result!.pages} pages</span>}
+        </ToolRow>
+      );
+    }
+    case 'copy_artifact':
+      return <CopyCall part={p} running={running} />;
     case 'create_artifact':
     case 'update_artifact':
     case 'edit_artifact':

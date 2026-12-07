@@ -3,6 +3,7 @@ import { MOCK_LATENCY, type ToolGroup } from '../../config';
 import type { Artifact, Part, SendCallbacks, ToolArgs, ToolPart } from '../../types';
 import { artifacts, olderVersions, replies, SAMPLE, searchResults, skills, uid, type MockChat } from './data';
 import { SAMPLE_REPORT } from './report';
+import { sampleSheet, saveFile } from './files';
 import { sleep } from './helpers';
 
 let replyIndex = 0;
@@ -86,6 +87,40 @@ export async function scriptedReply({ chat, prompt, images, answered, tools, cb 
       const title = 'Summer punctuality review';
       await tool('create_report', { title, content: SAMPLE_REPORT }, create(title, 'report', '', SAMPLE_REPORT), 1800);
       await say('The report is in the panel: four pages, with the route table, the monthly chart and the August log. **Download PDF** saves it.');
+    } else if (tools.has('sandbox') && has('/sheet')) {
+      // the first time makes the file; again in the same chat, a new version of it
+      const path = 'outputs/summary.csv';
+      const command = `cd /workspace && python3 - <<'PY'\nimport pandas as pd\ndf = pd.read_csv('uploads/orders.csv')\ndf.groupby(['Month', 'Region']).sum().to_csv('${path}')\nPY`;
+      await say('I’ll summarise the orders by month in the sandbox.\n\n');
+      await tool('run_command', { command }, () => {
+        const t = Date.now();
+        let a = artifacts.find((x) => x.chatId === chat.id && x.file?.name === path);
+        if (a) {
+          (olderVersions[a.id] ??= []).push({ version: a.version, title: a.title, content: '', file: a.file, createdAt: a.updatedAt });
+          a.version++;
+          a.updatedAt = t;
+        } else {
+          a = { id: 'art_' + uid(), chatId: chat.id, title: 'summary.csv', kind: 'file', language: '', content: '', version: 1, createdAt: t, updatedAt: t };
+          artifacts.push(a);
+        }
+        const { csv, preview } = sampleSheet(a.version);
+        a.file = { name: path, mediaType: 'text/csv', size: csv.size, preview: 'sheet' };
+        saveFile(a.id, a.version, csv, preview);
+        cb.onArtifact?.(structuredClone(a));
+        return { result: { exitCode: 0, stdout: 'Wrote 5 rows to outputs/summary.csv\n', stderr: '', artifacts: [{ artifactId: a.id, title: a.title, version: a.version }] } };
+      }, 900);
+      await say('The summary is in the panel. April was the strongest month.');
+    } else if (tools.has('sandbox') && has('/view')) {
+      await tool('view_file', { path: 'outputs/chart.png' }, () => ({ result: { path: '/workspace/outputs/chart.png', pages: 1 } }), 400);
+      await say('The chart reads well: the bars are labelled and the axis starts at zero.');
+    } else if (tools.has('sandbox') && has('/copy')) {
+      const a = artifacts.filter((x) => x.chatId === chat.id).at(-1);
+      await tool('copy_artifact', { id: a?.id ?? 'missing' }, () => {
+        if (!a) throw new Error('There is no artifact in this chat to copy.');
+        const name = a.file?.name.split('/').at(-1) ?? a.title;
+        return { result: { artifactId: a.id, title: a.title, version: a.version, path: `/workspace/artifacts/${name}` } };
+      }, 300);
+      await say(a ? 'It’s in the sandbox now, ready to work on.' : 'Nothing to copy yet. Try `/sheet` first.');
     } else if (has('/skill')) {
       // offered whenever a skill is on, whatever the composer's tools are set to
       const name = /\/skill\s+([\w-]+)/.exec(prompt)?.[1] ?? skills.find((s) => s.enabled)?.name ?? 'weekly-report';

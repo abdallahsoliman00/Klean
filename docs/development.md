@@ -58,6 +58,7 @@ klean/
 │   │   ├── prompt/           which messages fit the context window, and titles
 │   │   ├── tools/            tool definitions, web search, page fetching, artifact edits
 │   │   ├── pdf/              report PDFs through an installed Chromium browser
+│   │   ├── files/            sandbox files: types, names, output listings, sheet previews
 │   │   ├── launch/           opens the browser, and a terminal window when double-clicked
 │   │   └── fakeprovider/     a fake OpenAI-compatible server for tests
 │   └── cmd/fakeprovider/     the same fake server as a program, for UI work
@@ -90,6 +91,8 @@ The UI is built into `frontend/dist`, which the executable embeds, so build it b
 `run_command`'s machines boot `frontend/public/sandbox/klean.erofs`, which is not in git: build it once with
 `./scripts/build-sandbox.sh` (Linux, with podman or docker), and again after changing its package list or the
 `unkernel` version. Without it the UI works, but every command fails. The release workflow builds it in its own job.
+The image has no LibreOffice (it would more than double its size), so Word and PowerPoint outputs have no preview and
+`view_file` shows images and PDFs only. Sheet previews are made by the backend (`backend/internal/files`).
 
 | npm script | What it does |
 |---|---|
@@ -109,7 +112,8 @@ Reports are untrusted HTML: they are sanitised with DOMPurify and only shown in 
 ### The mock backend
 
 In `npm run dev:mock`, these words in a message show each tool's UI: `/artifact`, `/code`, `/svg`, `/md`, `/report`,
-`/update`, `/ask`, `/askmany`, `/search`, `/fetch`, `/fail`, `/skill <name>`. `NOIMAGES` makes the model refuse attached
+`/update`, `/ask`, `/askmany`, `/search`, `/fetch`, `/fail`, `/skill <name>`, and with Run commands on, `/sheet` (a
+command that makes a CSV file artifact, or a new version of it), `/view` and `/copy`. `NOIMAGES` makes the model refuse attached
 images and `/notools` makes it refuse tools. In a chat with `/serverpdf`, **Download PDF** returns a PDF as the backend
 would; with `/pdffail` the render fails and falls back to the in-page PDF.
 

@@ -8,8 +8,8 @@ import { EditBox } from './EditBox';
 import { messageClass, type MessageProps } from './MessageView';
 import { CopyButton, ToolButton } from './ToolButton';
 
-/** The user's message as a bubble under its images and files, with Copy and Edit. Editing changes the text only
-    (the images and files stay), resends it and drops everything after. */
+/** The user's message as a bubble under its images, files and documents, with Copy and Edit. Editing changes the text only
+    (the images, files and documents stay), resends it and drops everything after. */
 export function UserMessage({ message: m, isLast, enter }: MessageProps) {
   const [editing, setEditing] = useState(false);
   const send = useStore((s) => s.send);
@@ -17,13 +17,16 @@ export function UserMessage({ message: m, isLast, enter }: MessageProps) {
 
   const images = m.images ?? [];
   const files = m.files ?? [];
+  const uploads = m.uploads ?? [];
 
   return (
     <div className={messageClass('user', isLast, enter)}>
       {images.length > 0 && <ImageStrip images={images.map((image) => ({ src: image.url ?? api.imageUrl(image.id) }))} />}
-      {files.length > 0 && <FileChips files={files} />}
+      {(files.length > 0 || uploads.length > 0) && (
+        <FileChips files={files} docs={uploads.map((u) => ({ key: u.id, name: u.name, size: u.size, mediaType: u.mediaType, href: api.uploads.url(u.id) }))} />
+      )}
       {editing ? (
-        <EditBox initial={m.content} allowEmpty={images.length > 0} onCancel={() => setEditing(false)} onSave={(content) => send({ content, editMessageId: m.id })} />
+        <EditBox initial={m.content} allowEmpty={images.length > 0 || uploads.length > 0} onCancel={() => setEditing(false)} onSave={(content) => send({ content, editMessageId: m.id })} />
       ) : (
         <>
           {m.content && (

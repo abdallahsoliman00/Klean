@@ -22,10 +22,13 @@ type sendBody struct {
 	Model      string `json:"model"`
 	// Images are attached to a new message. An edit keeps the images the
 	// message had and ignores these.
-	Images        []imageBody  `json:"images"`
-	Files         []store.File `json:"files"`
-	EditMessageID string       `json:"editMessageId"`
-	Regenerate    bool         `json:"regenerate"`
+	Images []imageBody  `json:"images"`
+	Files  []store.File `json:"files"`
+	// UploadIDs are documents uploaded with POST /api/uploads for the
+	// sandbox, attached to a new message. An edit keeps the message's own.
+	UploadIDs     []string `json:"uploadIds"`
+	EditMessageID string   `json:"editMessageId"`
+	Regenerate    bool     `json:"regenerate"`
 	// Tools lists the enabled tool groups. Omitted means all of them; an
 	// empty list sends no tools to the provider.
 	Tools *[]string `json:"tools"`
@@ -109,8 +112,11 @@ func (s *Server) prepareSend(chatID string, body sendBody) (*prepared, error) {
 	patch := store.ChatPatch{ProviderID: &pid, Model: &model}
 	if chat.Title == config.DefaultChatTitle && out.userMsg != nil {
 		text := out.userMsg.Content
+		// a message of files alone is named after the first
 		if text == "" && len(out.userMsg.Files) > 0 {
-			text = out.userMsg.Files[0].Name // a message of files alone is named after the first
+			text = out.userMsg.Files[0].Name
+		} else if text == "" && len(out.userMsg.Uploads) > 0 {
+			text = out.userMsg.Uploads[0].Name
 		}
 		t := prompt.MakeTitle(text)
 		out.title, patch.Title = &t, &t
@@ -185,25 +191,36 @@ func (s *Server) addUserMessage(chatID string, body sendBody) (*store.Message, e
 	if err != nil {
 		return nil, err
 	}
-	if content == "" && len(images) == 0 && len(files) == 0 {
+	if len(body.UploadIDs) > config.MaxUploadsPerMessage {
+		return nil, errorf(http.StatusUnprocessableEntity, "A message can carry at most %d documents.", config.MaxUploadsPerMessage)
+	}
+	if content == "" && len(images) == 0 && len(files) == 0 && len(body.UploadIDs) == 0 {
 		return nil, errEmptyMessage
 	}
 	if err := s.skipPendingQuestions(chatID); err != nil {
 		return nil, err
 	}
-	return s.db.AddUserMessage(chatID, content, images, files)
+	msg, err := s.db.AddUserMessage(chatID, content, images, files, body.UploadIDs)
+	if errors.Is(err, store.ErrUploadUnavailable) {
+		return nil, errorf(http.StatusUnprocessableEntity, "A document attached to the message isn't available: upload it again.")
+	}
+	return msg, err
 }
 
 var errEmptyMessage = errorf(http.StatusUnprocessableEntity, "Message is empty.")
 
 // editMessage replaces a message and everything after it with new text. The
-// message keeps its images, so the text may be empty when it has some.
+// message keeps its images, files and uploads, so the text may be empty when it has some.
 func (s *Server) editMessage(chatID, messageID, content string) (*store.Message, error) {
 	kept, err := s.db.MessageImages(messageID)
 	if err != nil {
 		return nil, err
 	}
-	if content == "" && len(kept) == 0 {
+	keptUploads, err := s.db.MessageUploads(messageID)
+	if err != nil {
+		return nil, err
+	}
+	if content == "" && len(kept) == 0 && len(keptUploads) == 0 {
 		return nil, errEmptyMessage
 	}
 	msg, err := s.db.ReplaceFrom(chatID, messageID, content)
@@ -282,7 +299,8 @@ func historyTurns(history []*store.Message, withCalls bool, imageData map[string
 	var turns []prompt.Turn
 	for _, m := range history {
 		if len(m.Parts) == 0 {
-			turns = append(turns, prompt.Turn{Role: m.Role, Content: withFiles(m.Content, m.Files), Images: turnImages(m.Images, imageData)})
+			content := withUploads(withFiles(m.Content, m.Files), m.Uploads)
+			turns = append(turns, prompt.Turn{Role: m.Role, Content: content, Images: turnImages(m.Images, imageData)})
 			continue
 		}
 		for _, p := range m.Parts {
@@ -354,7 +372,8 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) {
 // was stopped or failed (the text and the finished tool calls).
 func (s *Server) generate(rn *run, chatID, model string, prep *prepared) {
 	defer s.endRun(rn)
-	t := &turn{s: s, chatID: chatID, tools: prep.req.Tools, skills: prep.skills, send: rn.send, started: map[string]bool{}}
+	t := &turn{s: s, chatID: chatID, tools: prep.req.Tools, skills: prep.skills, send: rn.send,
+		started: map[string]bool{}, images: map[string][]prompt.Image{}}
 	err := t.run(rn.ctx, prep)
 	t.flushText()
 
@@ -399,6 +418,11 @@ type turn struct {
 	text    strings.Builder // text streamed since the last finished part
 	started map[string]bool // calls already announced with tool_start
 	asked   bool            // an ask_user call is waiting; the turn ends
+	// images a call showed the model (view_file), by call id: sent with its
+	// output during this reply, and not saved
+	images map[string][]prompt.Image
+	// workspaceReady: the sandbox's workspace was set up in this reply
+	workspaceReady bool
 }
 
 // flushText closes the text streamed so far into a part and returns it.
@@ -473,7 +497,9 @@ func (t *turn) run(ctx context.Context, prep *prepared) error {
 			}
 			t.parts = append(t.parts, part)
 			t.send("tool_end", map[string]any{"part": part})
-			current = append(current, callTurn(part))
+			turn := callTurn(part)
+			turn.Call.Images = t.images[part.ID]
+			current = append(current, turn)
 		}
 		if t.asked {
 			return nil

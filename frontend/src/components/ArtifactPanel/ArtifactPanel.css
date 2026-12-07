@@ -65,3 +65,33 @@
   .art-head .full-btn{display:none}
   .art-doc{padding:20px 18px 32px}
 }
+
+/* file artifacts (FileView): loading, the browser's PDF viewer, an image, and the download card */
+.art-loading{margin:auto;display:flex;align-items:center;gap:8px;padding:28px;color:var(--faint);font-size:13px}
+.art-view .art-pdf{background:var(--bg)}
+.art-image{display:grid;place-items:center;padding:20px;background:var(--bg)}
+.art-image img{max-width:100%;height:auto;box-shadow:0 0 0 1px var(--line);background:repeating-conic-gradient(var(--line-soft) 0 25%,transparent 0 50%) 0 0/16px 16px}
+.file-card-wrap{display:grid;place-items:center;padding:24px}
+.file-card{display:grid;justify-items:center;gap:6px;max-width:340px;text-align:center}
+.file-card>svg{margin-bottom:8px}
+.file-card-name{font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.file-card-meta{font-size:13px;color:var(--faint)}
+.file-card-note{margin:8px 0 10px;color:var(--muted);line-height:1.5;font-size:13.5px}
+.file-card-actions{display:flex;gap:8px}
+.file-card-actions svg{flex-shrink:0}
+/* a sheet preview (SheetView): a grid with sticky headers, and the sheets as tabs along the bottom */
+.wb{flex:1;min-height:0;display:flex;flex-direction:column}
+.wb-note{padding:7px 12px;font-size:12.5px;color:var(--muted);background:var(--accent-soft);border-bottom:1px solid var(--line)}
+.wb-scroll{flex:1;overflow:auto;scrollbar-width:thin;outline-offset:-2px}
+.wb-grid{border-collapse:separate;border-spacing:0;font-family:var(--ui);font-size:12.5px;font-variant-numeric:tabular-nums}
+.wb-grid th,.wb-grid td{border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);padding:3px 8px;height:22px;white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.wb-grid td{color:var(--ink);background:var(--raised)}
+.wb-grid td.num{text-align:right}
+.wb-grid th{position:sticky;z-index:1;background:var(--bg);color:var(--faint);font-weight:500;font-size:11.5px;text-align:center}
+.wb-grid thead th{top:0;min-width:56px;border-bottom-color:var(--line)}
+.wb-grid tbody th{left:0;min-width:40px;border-right-color:var(--line)}
+.wb-grid th.corner{left:0;z-index:2}
+.wb-tabs{display:flex;gap:2px;padding:4px 6px;border-top:1px solid var(--line);background:var(--bg);overflow-x:auto;scrollbar-width:thin;flex-shrink:0}
+.wb-tabs button{padding:4px 12px;border-radius:6px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.wb-tabs button:hover{background:var(--line-soft);color:var(--ink)}
+.wb-tabs button[aria-selected="true"]{background:var(--raised);color:var(--ink);font-weight:500;box-shadow:0 0 0 1px var(--line)}

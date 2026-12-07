@@ -2,11 +2,10 @@ package server
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -14,27 +13,40 @@ import (
 	"github.com/coder/websocket/wsjson"
 
 	"klean/backend/internal/config"
-	"klean/backend/internal/tools"
 )
 
-// The machines run_command uses live in the UI (unkernel, in the browser), so
-// a command goes to an open window over the sandbox WebSocket and its result
-// comes back the same way. One window runs every chat's machine: each
-// chat's disk can only be open in one place. Further windows wait their turn.
+// The machines the sandbox tools use live in the UI (unkernel, in the
+// browser), so a command goes to an open window over the sandbox WebSocket
+// and its result comes back the same way. One window runs every chat's
+// machine: each chat's disk can only be open in one place. Further windows
+// wait their turn.
 //
 // Messages to the window: {"type":"hello","idleMs"}, then {"type":"run","id",
-// "chatId","command","timeoutMs"} and {"type":"cancel","id"}. From it:
-// {"type":"result","id","stdout","stderr","exitCode","signal","error"}.
+// "chatId","command","timeoutMs","cwd","input","binary"} and
+// {"type":"cancel","id"}. input is stdin in base64; with binary, stdout comes
+// back in base64. From it: {"type":"result","id","stdout","stderr",
+// "exitCode","signal","timedOut","error"}.
+
+// execRequest is one program run in a chat's machine, by sh -c.
+type execRequest struct {
+	Command string
+	Timeout time.Duration
+	Cwd     string // "" for the user's home
+	Input   []byte // stdin; none means EOF at once
+	Binary  bool   // stdout is bytes, sent back in base64
+}
 
 // commandResult is how a command ended. Error is set when it could not run
-// at all (the machine would not boot, the timeout passed); ExitCode is nil
-// when a signal ended it.
+// at all (the machine would not boot); ExitCode is nil when a signal ended
+// it. TimedOut: it ran past its timeout and was killed, and the output is
+// what it printed until then.
 type commandResult struct {
 	ID       string `json:"id"`
 	Stdout   string `json:"stdout"`
 	Stderr   string `json:"stderr"`
 	ExitCode *int   `json:"exitCode"`
 	Signal   *int   `json:"signal"`
+	TimedOut bool   `json:"timedOut"`
 	Error    string `json:"error"`
 }
 
@@ -107,7 +119,7 @@ func (hub *sandboxHub) remove(h *sandboxHost) {
 }
 
 // run sends a command to the window and waits for its result.
-func (hub *sandboxHub) run(ctx context.Context, chatID, command string, timeout time.Duration) (commandResult, error) {
+func (hub *sandboxHub) run(ctx context.Context, chatID string, req execRequest) (commandResult, error) {
 	hub.mu.Lock()
 	if len(hub.hosts) == 0 {
 		hub.mu.Unlock()
@@ -127,11 +139,20 @@ func (hub *sandboxHub) run(ctx context.Context, chatID, command string, timeout 
 		delete(h.pending, id)
 		h.mu.Unlock()
 	}()
-	msg := map[string]any{"type": "run", "id": id, "chatId": chatID, "command": command, "timeoutMs": timeout.Milliseconds()}
+	msg := map[string]any{"type": "run", "id": id, "chatId": chatID, "command": req.Command, "timeoutMs": req.Timeout.Milliseconds()}
+	if req.Cwd != "" {
+		msg["cwd"] = req.Cwd
+	}
+	if req.Input != nil {
+		msg["input"] = base64.StdEncoding.EncodeToString(req.Input)
+	}
+	if req.Binary {
+		msg["binary"] = true
+	}
 	if err := wsjson.Write(ctx, h.conn, msg); err != nil {
 		return commandResult{}, errNoSandboxHost
 	}
-	wait := time.NewTimer(timeout + config.SandboxBootAllowance)
+	wait := time.NewTimer(req.Timeout + config.SandboxBootAllowance)
 	defer wait.Stop()
 	select {
 	case res := <-ch:
@@ -144,55 +165,4 @@ func (hub *sandboxHub) run(ctx context.Context, chatID, command string, timeout 
 		_ = wsjson.Write(context.Background(), h.conn, map[string]any{"type": "cancel", "id": id})
 		return commandResult{}, ctx.Err()
 	}
-}
-
-// runCommand runs a shell command in the chat's machine.
-func (t *turn) runCommand(ctx context.Context, raw json.RawMessage) (outcome, error) {
-	var args struct {
-		Command string
-		Timeout int
-	}
-	if err := parseArgs(raw, &args); err != nil {
-		return outcome{}, err
-	}
-	if strings.TrimSpace(args.Command) == "" {
-		return outcome{}, failTool("command is empty.")
-	}
-	secs := min(max(args.Timeout, 1), config.MaxCommandTimeout)
-	if args.Timeout == 0 {
-		secs = config.DefaultCommandTimeout
-	}
-	res, err := t.s.sandbox.run(ctx, t.chatID, args.Command, time.Duration(secs)*time.Second)
-	switch {
-	case errors.Is(err, errNoSandboxHost):
-		return outcome{}, failTool("No Klean window is open, and commands run inside one. " +
-			"Tell the user the command could not run until Klean is open.")
-	case err != nil:
-		return outcome{}, err
-	case res.Error != "":
-		return outcome{}, failTool("%s", res.Error)
-	}
-	stdout := tools.ClipMiddle(res.Stdout, config.MaxCommandOutputChars)
-	stderr := tools.ClipMiddle(res.Stderr, config.MaxCommandOutputChars)
-	return outcome{
-		result: map[string]any{"exitCode": res.ExitCode, "signal": res.Signal, "stdout": stdout, "stderr": stderr},
-		output: formatCommand(res.ExitCode, res.Signal, stdout, stderr),
-	}, nil
-}
-
-// formatCommand is what the model reads of a finished command.
-func formatCommand(exitCode, signal *int, stdout, stderr string) string {
-	var b strings.Builder
-	switch {
-	case exitCode != nil:
-		fmt.Fprintf(&b, "Exit code: %d", *exitCode)
-	case signal != nil:
-		fmt.Fprintf(&b, "Killed by signal %d", *signal)
-	}
-	for _, s := range []struct{ name, text string }{{"stdout", stdout}, {"stderr", stderr}} {
-		if s.text != "" {
-			fmt.Fprintf(&b, "\n\n%s:\n%s", s.name, s.text)
-		}
-	}
-	return b.String()
 }

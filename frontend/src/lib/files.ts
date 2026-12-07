@@ -11,6 +11,6 @@ export async function readTextFile(file: File): Promise<FileInput> {
   } catch {
     text = '\0'; // not UTF-8: refused below, like any binary file
   }
-  if (text.includes('\0')) throw new Error(`${file.name} isn't a text file. Images and text files can be attached.`);
+  if (text.includes('\0')) throw new Error(`${file.name} isn't a text file. Images, text files and Word, Excel, PowerPoint, PDF and CSV documents can be attached.`);
   return { name: file.name, text };
 }

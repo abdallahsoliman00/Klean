@@ -98,6 +98,10 @@ func New(db *store.DB, static fs.FS, corsOrigins string, opts ...Option) *Server
 	mux.HandleFunc("GET /api/artifacts/{id}/versions", s.artifactVersions)
 	mux.HandleFunc("DELETE /api/artifacts/{id}", s.deleteArtifact)
 	mux.HandleFunc("POST /api/artifacts/{id}/pdf", s.artifactPDF)
+	mux.HandleFunc("GET /api/artifacts/{id}/file", s.artifactFile)
+	mux.HandleFunc("GET /api/artifacts/{id}/preview", s.artifactPreview)
+	mux.HandleFunc("POST /api/uploads", s.createUploads)
+	mux.HandleFunc("GET /api/uploads/{id}", s.getUpload)
 
 	mux.HandleFunc("GET /api/presets", s.listPresets)
 	mux.HandleFunc("POST /api/presets", s.createPreset)

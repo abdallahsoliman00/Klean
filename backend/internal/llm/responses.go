@@ -22,6 +22,9 @@ func buildInput(turns []prompt.Turn) responses.ResponseInputParam {
 			out := responses.ResponseInputItemParamOfFunctionCallOutput(c.Output)
 			out.OfFunctionCallOutput.CallID = openai.String(c.ID)
 			input = append(input, responses.ResponseInputItemParamOfFunctionCall(c.Arguments, c.ID, c.Name), out)
+			if len(c.Images) > 0 {
+				input = append(input, messageItem(callImages(c)))
+			}
 			continue
 		}
 		input = append(input, messageItem(t))

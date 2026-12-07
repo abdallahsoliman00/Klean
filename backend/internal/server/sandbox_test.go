@@ -1,11 +1,21 @@
 package server_test
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"io"
+	"mime/multipart"
 	"net"
+	"net/http"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -37,38 +47,231 @@ func TestRunCommandWithoutWindow(t *testing.T) {
 	}
 }
 
-func TestRunCommandInWindow(t *testing.T) {
-	e := setupTools(t)
+// fakeWindow answers the sandbox's messages like a window whose machine has
+// an in-memory file system. Klean's own commands (setting up the workspace,
+// listing outputs, reading and writing files, rendering) are recognised;
+// anything else goes to command, which may change the files.
+type fakeWindow struct {
+	mu      sync.Mutex
+	files   map[string][]byte // by absolute path
+	runs    []map[string]any
+	command func(cmd string, files map[string][]byte) (stdout string, exitCode int)
+}
+
+func startWindow(t *testing.T, e *toolEnv, command func(string, map[string][]byte) (string, int)) *fakeWindow {
+	t.Helper()
 	conn := dialWS(t, e, config.SandboxPath)
 	ctx := context.Background()
 	var hello map[string]any
 	if err := wsjson.Read(ctx, conn, &hello); err != nil || hello["idleMs"] != float64(config.SandboxIdleTimeout.Milliseconds()) {
 		t.Fatalf("hello: %v %v", hello, err)
 	}
-	got := make(chan map[string]any, 1)
+	w := &fakeWindow{files: map[string][]byte{}, command: command}
 	go func() {
-		var run map[string]any
-		if wsjson.Read(ctx, conn, &run) != nil {
-			return
+		for {
+			var m map[string]any
+			if wsjson.Read(ctx, conn, &m) != nil {
+				return
+			}
+			if m["type"] == "run" {
+				_ = wsjson.Write(ctx, conn, w.answer(m))
+			}
 		}
-		got <- run
-		_ = wsjson.Write(ctx, conn, map[string]any{"type": "result", "id": run["id"], "stdout": "hi\n", "stderr": "warn", "exitCode": 3})
 	}()
+	return w
+}
+
+// lastQuoted is the last '...' word of a command.
+func lastQuoted(cmd string) string {
+	end := strings.LastIndex(cmd, "'")
+	return cmd[strings.LastIndex(cmd[:end], "'")+1 : end]
+}
+
+func (w *fakeWindow) answer(m map[string]any) map[string]any {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.runs = append(w.runs, m)
+	cmd := m["command"].(string)
+	res := map[string]any{"type": "result", "id": m["id"], "exitCode": 0}
+	under := func(dir string) []string {
+		var out []string
+		for p := range w.files {
+			if strings.HasPrefix(p, dir+"/") {
+				out = append(out, strings.TrimPrefix(p, dir+"/"))
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
+	switch {
+	case strings.HasSuffix(cmd, "ls -1A '"+config.UploadsDir+"'"):
+		res["stdout"] = strings.Join(under(config.UploadsDir), "\n")
+	case strings.Contains(cmd, "sha256sum"):
+		var hashes, sizes strings.Builder
+		for _, p := range under(config.OutputsDir) {
+			data := w.files[config.OutputsDir+"/"+p]
+			fmt.Fprintf(&hashes, "%x  ./%s\n", sha256.Sum256(data), p)
+			fmt.Fprintf(&sizes, "%d ./%s\n", len(data), p)
+		}
+		res["stdout"] = hashes.String() + "--\n" + sizes.String()
+	case strings.HasPrefix(cmd, "cat '"):
+		res["stdout"] = base64.StdEncoding.EncodeToString(w.files[lastQuoted(cmd)])
+	case strings.Contains(cmd, "&& cat > '"):
+		w.files[lastQuoted(cmd)], _ = base64.StdEncoding.DecodeString(m["input"].(string))
+	case strings.HasPrefix(cmd, "python3 - "):
+		res["stdout"] = `{"total":3,"first":1,"last":1,"pages":["cGFnZQ=="]}`
+	default:
+		out, code := w.command(cmd, w.files)
+		res["stdout"], res["stderr"], res["exitCode"] = out, "warn", code
+	}
+	return res
+}
+
+// run is the message that ran the command, if any.
+func (w *fakeWindow) run(command string) map[string]any {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, m := range w.runs {
+		if m["command"] == command {
+			return m
+		}
+	}
+	return nil
+}
+
+func TestRunCommandInWindow(t *testing.T) {
+	e := setupTools(t)
+	w := startWindow(t, e, func(cmd string, files map[string][]byte) (string, int) {
+		files[config.OutputsDir+"/report.zip"] = []byte("PK " + cmd)
+		if cmd == "echo hi" {
+			files[config.OutputsDir+"/notes.md"] = []byte("# Notes")
+		}
+		return "hi\n", 3
+	})
 
 	ev := e.say("/run echo hi", nil)
-	run := <-got
-	if run["type"] != "run" || run["chatId"] != e.chatID || run["command"] != "echo hi" ||
+	run := w.run("echo hi")
+	if run == nil || run["chatId"] != e.chatID || run["cwd"] != config.WorkspaceDir ||
 		run["timeoutMs"] != float64(config.DefaultCommandTimeout*1000) {
 		t.Fatalf("run message: %v", run)
 	}
 	end := as[part](t, find(ev, "tool_end").data["part"])
-	if end.Status != "done" || end.Result["stdout"] != "hi\n" || end.Result["exitCode"] != float64(3) {
+	saved := end.Result["artifacts"].([]any)
+	if end.Status != "done" || end.Result["stdout"] != "hi\n" || end.Result["exitCode"] != float64(3) ||
+		end.Result["timedOut"] != false || len(saved) != 2 {
 		t.Fatalf("part: %+v", end)
+	}
+	if n := strings.Count(names(ev), "artifact"); n != 2 || strings.Index(names(ev), "artifact") > strings.Index(names(ev), "tool_end") {
+		t.Fatalf("artifact events: %s", names(ev))
 	}
 	last, _ := e.fake.Last()
 	input := last["input"].([]any)
-	if out := input[len(input)-1].(map[string]any)["output"]; out != "Exit code: 3\n\nstdout:\nhi\n\n\nstderr:\nwarn" {
+	out := input[len(input)-1].(map[string]any)["output"].(string)
+	if !strings.HasPrefix(out, "Exit code: 3\n\nstdout:\nhi\n\n\nstderr:\nwarn") || !strings.Contains(out, "- report.zip (id ") {
 		t.Fatalf("output sent to the model: %q", out)
+	}
+
+	arts := e.chat().Artifacts
+	if len(arts) != 2 || arts[0].Title != "notes.md" || arts[0].Kind != "markdown" || arts[0].Content != "# Notes" ||
+		arts[1].Title != "report.zip" || arts[1].Kind != "file" {
+		t.Fatalf("artifacts: %+v", arts)
+	}
+	zip := arts[1].ID
+	res, err := http.Get(e.api.URL + "/api/artifacts/" + zip + "/file?version=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if string(body) != "PK echo hi" || !strings.Contains(res.Header.Get("Content-Disposition"), "report.zip") ||
+		res.Header.Get("Cache-Control") != config.FileCacheControl {
+		t.Fatalf("file: %q %v", body, res.Header)
+	}
+	if code := e.do("GET", "/artifacts/"+zip+"/preview", nil, nil); code != http.StatusNotFound {
+		t.Fatalf("a zip has no preview: %d", code)
+	}
+
+	// writing the same path again adds a version; unchanged files are left alone
+	end = as[part](t, find(e.say("/run echo again", nil), "tool_end").data["part"])
+	saved = end.Result["artifacts"].([]any)
+	if len(saved) != 1 || saved[0].(map[string]any)["artifactId"] != zip || saved[0].(map[string]any)["version"] != float64(2) {
+		t.Fatalf("second run: %+v", end.Result)
+	}
+}
+
+func TestUploadsReachTheSandbox(t *testing.T) {
+	e := setupTools(t)
+	w := startWindow(t, e, func(string, map[string][]byte) (string, int) { return "", 0 })
+
+	var form bytes.Buffer
+	mw := multipart.NewWriter(&form)
+	fw, _ := mw.CreateFormFile("file", "data.csv")
+	_, _ = fw.Write([]byte("a,b\n1,2\n"))
+	_ = mw.Close()
+	res, err := http.Post(e.api.URL+"/api/uploads", mw.FormDataContentType(), &form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ups []map[string]any
+	_ = json.NewDecoder(res.Body).Decode(&ups)
+	res.Body.Close()
+	if res.StatusCode != http.StatusCreated || len(ups) != 1 || ups[0]["name"] != "data.csv" || ups[0]["size"] != float64(8) {
+		t.Fatalf("upload: %d %v", res.StatusCode, ups)
+	}
+	id := ups[0]["id"].(string)
+
+	e.say("/run ls", map[string]any{"uploadIds": []string{id}})
+	if got := string(w.files[config.UploadsDir+"/data.csv"]); got != "a,b\n1,2\n" {
+		t.Fatalf("upload in the sandbox: %q", got)
+	}
+	first := e.fake.Requests()[0]
+	if raw, _ := json.Marshal(first["input"]); !strings.Contains(string(raw), "[Uploaded file: /workspace/uploads/data.csv]") {
+		t.Fatalf("model input: %s", raw)
+	}
+	if code := e.do("POST", "/chats/"+e.chatID+"/messages",
+		map[string]any{"providerId": e.providerID, "model": "fake-small", "uploadIds": []string{id}}, nil); code != http.StatusUnprocessableEntity {
+		t.Fatalf("reusing an upload: %d", code)
+	}
+
+	// an upload whose bytes aren't what its name says is refused
+	form.Reset()
+	mw = multipart.NewWriter(&form)
+	fw, _ = mw.CreateFormFile("file", "fake.docx")
+	_, _ = fw.Write([]byte("not a zip"))
+	_ = mw.Close()
+	if res, _ := http.Post(e.api.URL+"/api/uploads", mw.FormDataContentType(), &form); res.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("fake docx: %d", res.StatusCode)
+	}
+}
+
+func TestViewFileAndCopyArtifact(t *testing.T) {
+	e := setupTools(t)
+	w := startWindow(t, e, func(string, map[string][]byte) (string, int) { return "", 0 })
+
+	end := as[part](t, find(e.say("/view outputs/chart.png", nil), "tool_end").data["part"])
+	if end.Status != "done" || end.Result["path"] != "outputs/chart.png" || end.Result["pages"] != float64(1) {
+		t.Fatalf("view: %+v", end)
+	}
+	last, _ := e.fake.Last()
+	raw, _ := json.Marshal(last["input"])
+	if !strings.Contains(string(raw), "page 1 to 1 of 3") || !strings.Contains(string(raw), "data:image/png;base64,cGFnZQ==") {
+		t.Fatalf("the model wasn't shown the page: %s", raw)
+	}
+	if end := as[part](t, find(e.say("/view notes.docx", nil), "tool_end").data["part"]); end.Status != "error" {
+		t.Fatalf("a docx can't be viewed: %+v", end)
+	}
+
+	e.say("/loop", nil) // makes a markdown artifact, "Loop"
+	a := e.chat().Artifacts[0]
+	end = as[part](t, find(e.say("/copy "+a.ID, nil), "tool_end").data["part"])
+	if end.Status != "done" || end.Result["path"] != config.ArtifactsDir+"/Loop.md" {
+		t.Fatalf("copy: %+v", end)
+	}
+	if !strings.HasPrefix(string(w.files[config.ArtifactsDir+"/Loop.md"]), "Request with") {
+		t.Fatalf("copied: %q", w.files[config.ArtifactsDir+"/Loop.md"])
+	}
+	if end := as[part](t, find(e.say("/copy nope", nil), "tool_end").data["part"]); end.Error != "There is no artifact nope in this chat." {
+		t.Fatalf("missing: %+v", end)
 	}
 }
 

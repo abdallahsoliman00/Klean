@@ -25,7 +25,7 @@ export function ArtifactSwitcher({ current }: { current: Artifact }) {
         title="Switch artifact"
         onClick={(e) => togglePopover(POPOVER_ID, e.currentTarget)}
       >
-        <Glyph kind={current.kind} />
+        <Glyph kind={current.kind} file={current.file} />
         <span className="t">{current.title || 'Untitled'}</span>
         <span className="count">{list.length > 1 ? `${list.findIndex((a) => a.id === current.id) + 1} of ${list.length}` : ''}</span>
         <CaretDownIcon />
@@ -44,7 +44,7 @@ export function ArtifactSwitcher({ current }: { current: Artifact }) {
                 showArtifact(a.id);
               }}
             >
-              <Glyph kind={a.kind} />
+              <Glyph kind={a.kind} file={a.file} />
               <span className="a-text">
                 <span className="a-title">{a.title || 'Untitled'}</span>
                 <ArtifactMeta artifact={a} />

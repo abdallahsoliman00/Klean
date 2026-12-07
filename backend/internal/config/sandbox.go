@@ -19,8 +19,6 @@ const (
 	// What the model is shown of a command's stdout and of its stderr, each.
 	// Longer output keeps its start and end.
 	MaxCommandOutputChars = 16_000
-	// MaxSandboxMessage caps a message from the window (a result carries both outputs).
-	MaxSandboxMessage = 8 << 20
 )
 
 // Paths of the sandbox's WebSockets.

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"klean/backend/internal/files"
 )
 
 // The schema as it was before tools: no parts column, no artifacts, no settings.
@@ -77,7 +79,7 @@ func TestArtifactVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 	vs, err := db.ArtifactVersions(a.ID)
-	if err != nil || len(vs) != 2 || *vs[0] != (ArtifactVersion{1, "one", "v1", a.CreatedAt}) ||
+	if err != nil || len(vs) != 2 || *vs[0] != (ArtifactVersion{1, "one", "v1", nil, a.CreatedAt}) ||
 		vs[1].Version != 2 || vs[1].Title != "two" || vs[1].Content != "v2" {
 		t.Fatalf("versions: %+v, %v", vs, err)
 	}
@@ -214,7 +216,7 @@ func TestReplaceFromKeepsImages(t *testing.T) {
 	defer db.Close()
 	c, _ := db.CreateChat(NewChat{})
 	first, err := db.AddUserMessage(c.ID, "look", []NewImage{{"image/png", []byte("one")}, {"image/gif", []byte("two")}},
-		[]File{{"notes.md", "# hi"}})
+		[]File{{"notes.md", "# hi"}}, nil)
 	if err != nil || len(first.Images) != 2 || first.Images[1].MediaType != "image/gif" || len(first.Files) != 1 {
 		t.Fatalf("add: %+v %v", first, err)
 	}
@@ -241,11 +243,73 @@ func TestReplaceFromKeepsImages(t *testing.T) {
 	}
 
 	// A second message's images go when an edit of the first removes it.
-	second, _ := db.AddUserMessage(c.ID, "", []NewImage{{"image/png", []byte("three")}}, nil)
+	second, _ := db.AddUserMessage(c.ID, "", []NewImage{{"image/png", []byte("three")}}, nil, nil)
 	if _, err := db.ReplaceFrom(c.ID, edited.ID, "start over"); err != nil {
 		t.Fatal(err)
 	}
 	if img, _ := db.GetImage(second.Images[0].ID); img != nil {
 		t.Fatal("image outlived its message")
+	}
+}
+
+func TestUploadsAndOutputVersions(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	c, _ := db.CreateChat(NewChat{})
+	up1, _ := db.CreateUpload("budget.xlsx", "x", []byte("one"))
+	up2, _ := db.CreateUpload("budget.xlsx", "x", []byte("two"))
+	first, err := db.AddUserMessage(c.ID, "", nil, nil, []string{up1.ID})
+	if err != nil || len(first.Uploads) != 1 || first.Uploads[0].SandboxName != "budget.xlsx" {
+		t.Fatalf("first: %+v %v", first, err)
+	}
+	if _, err := db.AddUserMessage(c.ID, "again", nil, nil, []string{up1.ID}); err != ErrUploadUnavailable {
+		t.Fatalf("reused upload: %v", err)
+	}
+	second, _ := db.AddUserMessage(c.ID, "", nil, nil, []string{up2.ID})
+	if second.Uploads[0].SandboxName != "budget (2).xlsx" {
+		t.Fatalf("second name: %+v", second.Uploads)
+	}
+
+	// a file artifact made in reply to the first message, and a version added in reply to the second
+	info := files.NewInfo("a.zip", 3, "")
+	a, err := db.CreateArtifactWith(c.ID, "a.zip", ArtifactContent{Kind: "file", File: &info, Data: []byte("v1!")})
+	if err != nil || a.File == nil || a.File.Name != "a.zip" {
+		t.Fatalf("create: %+v %v", a, err)
+	}
+	_ = db.SetOutputArtifact(c.ID, "a.zip", a.ID)
+	if _, err := db.AddMessage(c.ID, "assistant", "ok", "m", false, nil); err != nil {
+		t.Fatal(err)
+	}
+	third, _ := db.AddUserMessage(c.ID, "more", nil, nil, nil)
+	if _, err := db.ReviseArtifact(c.ID, a.ID, nil, ArtifactContent{File: &info, Data: []byte("v2!")}); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := db.ArtifactBlob(a.ID, 0); err != nil || string(b.Data) != "v2!" {
+		t.Fatalf("current blob: %+v %v", b, err)
+	}
+	if b, _ := db.ArtifactBlob(a.ID, 1); string(b.Data) != "v1!" {
+		t.Fatalf("v1 blob: %+v", b)
+	}
+	if id, _ := db.OutputArtifact(c.ID, "a.zip"); id != a.ID {
+		t.Fatalf("output map: %q", id)
+	}
+
+	// editing the third message drops the version its reply added, and the artifact goes back to v1
+	if _, err := db.ReplaceFrom(c.ID, third.ID, "less"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := db.Artifact(a.ID); got == nil || got.Version != 1 {
+		t.Fatalf("after edit: %+v", got)
+	}
+	if b, _ := db.ArtifactBlob(a.ID, 2); b != nil {
+		t.Fatal("v2's blob is still there")
+	}
+	// deleting the artifact forgets the output path
+	_, _ = db.DeleteArtifact(a.ID)
+	if id, _ := db.OutputArtifact(c.ID, "a.zip"); id != "" {
+		t.Fatalf("output map after delete: %q", id)
 	}
 }

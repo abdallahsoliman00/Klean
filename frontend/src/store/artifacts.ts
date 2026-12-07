@@ -2,7 +2,7 @@
 import { api } from '../api';
 import { ApiError } from '../api/errors';
 import { ART_FOCUS_MS, STATUS_NOT_FOUND } from '../config';
-import { artifactFilename, artifactsCreatedBy } from '../lib/artifacts';
+import { artifactFilename, artifactsCreatedBy, artifactsTouchedBy } from '../lib/artifacts';
 import { downloadReportPdf } from '../lib/reportDownload';
 import { artifactSwitch, focusComposer } from '../lib/focus';
 import { artifactPanelOverlays } from '../lib/media';
@@ -24,7 +24,9 @@ export interface ArtifactsSlice {
     /** The button that opened the panel; focus returns there on close. */
     opener: HTMLElement | null;
   };
-  openArtifact(id: string | undefined, opener?: HTMLElement): void;
+  /** Opens the artifact in the panel: at `version` when given (a file chip opens the version its command made),
+      else at the version already on show for it. */
+  openArtifact(id: string | undefined, opener?: HTMLElement, version?: number): void;
   closeArtifact(refocus?: boolean): void;
   /** The topbar button: opens the last-shown (or newest) artifact, or closes the panel. */
   toggleArtifacts(anchor: HTMLElement): void;
@@ -40,8 +42,11 @@ export interface ArtifactsSlice {
   toggleArtifactFull(): void;
   /** A new or updated artifact arrived from the stream. */
   putArtifact(a: Artifact): void;
-  /** Drops the artifacts these messages created (the backend does the same when they are edited out). */
-  forgetArtifacts(msgs: Message[]): void;
+  /** Drops the artifacts these messages created (the backend does the same when they are edited out). Reports
+      whether they made or changed any: the versions they added to older ones go too, which reloadArtifacts picks up. */
+  forgetArtifacts(msgs: Message[]): boolean;
+  /** Loads the chat's artifacts again, as the backend has them. */
+  reloadArtifacts(chatId: string): Promise<void>;
   deleteArtifact(a: Artifact): Promise<void>;
   /** Id of the report whose PDF is being made (one at a time). */
   pdfFor: string | null;
@@ -62,9 +67,12 @@ export const createArtifactsSlice: Slice<ArtifactsSlice> = (set, get) => {
     art: { open: false, id: null, tab: 'preview', version: null, full: false, opener: null },
     versions: {},
 
-    openArtifact(id, opener) {
-      if (!id || !findArtifact(get().chat?.artifacts, id)) return;
-      set((s) => ({ art: { ...s.art, id, version: id === s.art.id ? s.art.version : null, open: true, opener: opener ?? s.art.opener } }));
+    openArtifact(id, opener, version) {
+      const a = findArtifact(get().chat?.artifacts, id);
+      if (!id || !a) return;
+      const shown = (s: { art: { id: string | null; version: number | null } }) =>
+        version !== undefined ? (version === a.version ? null : version) : id === s.art.id ? s.art.version : null;
+      set((s) => ({ art: { ...s.art, id, version: shown(s), open: true, opener: opener ?? s.art.opener } }));
       if (opener) setTimeout(() => artifactSwitch.current?.focus({ preventScroll: true }), ART_FOCUS_MS);
     },
 
@@ -130,8 +138,18 @@ export const createArtifactsSlice: Slice<ArtifactsSlice> = (set, get) => {
 
     forgetArtifacts(msgs) {
       const ids = artifactsCreatedBy(msgs);
-      if (!ids.size) return;
-      get().updateChat((c) => ({ ...c, artifacts: c.artifacts.filter((a) => !ids.has(a.id)) }));
+      if (ids.size) {
+        get().updateChat((c) => ({ ...c, artifacts: c.artifacts.filter((a) => !ids.has(a.id)) }));
+        closeIfEmpty();
+      }
+      return artifactsTouchedBy(msgs);
+    },
+
+    async reloadArtifacts(chatId) {
+      const fresh = await api.chats.get(chatId).catch(() => null);
+      if (!fresh || get().chat?.id !== chatId) return;
+      set({ versions: {} });
+      get().updateChat((c) => ({ ...c, artifacts: fresh.artifacts ?? [] }));
       closeIfEmpty();
     },
 

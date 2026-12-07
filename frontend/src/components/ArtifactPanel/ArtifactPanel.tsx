@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { isReport } from '../../lib/artifacts';
+import { isFile, isReport } from '../../lib/artifacts';
 import { useStore } from '../../store';
 import { shownArtifact } from '../../store/selectors';
 import { CloseButton } from '../common/CloseButton';
@@ -25,9 +25,9 @@ export function ArtifactPanel({ ref }: { ref: React.Ref<HTMLElement> }) {
   const tab = useStore((s) => s.art.tab);
   const full = useStore((s) => s.art.full);
   const closeArtifact = useStore((s) => s.closeArtifact);
-  // code has no preview, and a report has no code to show: only what has both gets the tabs
+  // code has no preview, and a report or a file has no code to show: only what has both gets the tabs
   const hasPreview = a?.kind !== 'code';
-  const hasCode = !isReport(a);
+  const hasCode = !isReport(a) && !isFile(a);
   const shownTab = !hasPreview ? 'code' : !hasCode ? 'preview' : tab;
 
   return (

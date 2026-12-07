@@ -90,7 +90,9 @@ The model can call tools while it answers. The composer switches four groups on 
 | `ask` | `ask_user` | Asks you a question with up to four options and waits for your answer |
 | `web` | `web_search` | The top six results (title, URL, snippet) |
 | | `fetch_page` | Downloads a page and returns its readable text |
-| `sandbox` | `run_command` | Runs a shell command in the chat's own Linux machine |
+| `sandbox` | `run_command` | Runs a shell command in the chat's own Linux machine; files it writes to `outputs/` become artifacts |
+| | `view_file` | Shows the model an image or up to five PDF pages from the machine, to check what it made |
+| | `copy_artifact` | Copies an artifact (any version) into the machine, to work on with commands |
 
 `use_skill` is offered whenever you have enabled skills (Settings → Skills): instructions you saved for a kind of task.
 
@@ -102,10 +104,34 @@ The model can call tools while it answers. The composer switches four groups on 
   private-network and link-local addresses are refused, even when a public name or a redirect leads to one.
 - **Commands** run in a Linux machine ([unkernel](https://github.com/pithings/unkernel): Alpine on aarch64, emulated
   in WebAssembly) inside the Klean window, so they only run while Klean is open. Each chat has its own machine with
-  Python, numpy, matplotlib, openpyxl, xlsxwriter, pypdf, python-docx and python-pptx; `sudo apk add` and
-  `pip install` add more. A machine boots on the chat's first command and powers off after a minute without one
-  (`SandboxIdleTimeout` in `backend/internal/config/sandbox.go`); its files stay on the chat's disk in the browser's
-  storage. Its network reaches the public internet, never your computer or local network.
+  Python, numpy, pandas, matplotlib, openpyxl, xlsxwriter, pypdf, reportlab, python-docx and python-pptx, and
+  poppler-utils; `sudo apk add` and `pip install` add more. A machine boots on the chat's first command and powers off
+  after a minute without one (`SandboxIdleTimeout` in `backend/internal/config/sandbox.go`); its files stay on the
+  chat's disk in the browser's storage. Its network reaches the public internet, never your computer or local network.
+  A command that runs past its timeout is stopped, and the model still sees what it printed.
+
+### Documents and the workspace
+
+With **Run commands** on, you can attach Word, Excel, PowerPoint, PDF and CSV files (`.docx`, `.xlsx`, `.pptx`,
+`.pdf`, `.csv`; up to 8 per message, 20 MB each) to work on in the sandbox. Each is uploaded as soon as you attach it.
+Commands run in `/workspace`, on the chat's disk:
+
+| Folder | |
+|---|---|
+| `/workspace/uploads/` | the documents you attached, by name (`report (2).docx` when a chat has two of that name) |
+| `/workspace/outputs/` | every file a command writes here becomes an artifact when the command ends |
+| `/workspace/artifacts/` | where `copy_artifact` puts its copies |
+
+- An output with a text extension (`.html`, `.svg`, `.md`, `.txt`, source code, `.json`…) that is valid UTF-8 and at
+  most 512 KB becomes an ordinary text artifact. Anything else becomes a **file** artifact you can download.
+- Writing the same path again adds a version, as an edit does. Outputs over 25 MB aren't saved, and one command saves
+  at most 20; the model is told when it went over.
+- The panel previews PDFs and images, and shows Excel and CSV files as sheets (the first 1,000 rows and 100 columns,
+  with formulas computed). Word and PowerPoint files have no preview: download them to open them.
+- The model edits files with commands; `edit_artifact` and `update_artifact` only change text artifacts.
+- Editing a message or regenerating a reply removes the artifacts and versions the removed replies made. The files in
+  the machine stay as they are.
+- Report PDFs are still made by your browser, not in the sandbox (`create_report` and **Download PDF**).
 - **Report PDFs** are rendered with Chrome, Chromium, Edge or Brave when one is installed, so their text can be
   selected. Without one, the PDF is made in the page, and each page is an image.
 - **Models without tool support:** if the provider rejects the tools, the error says so. Turn the tools off in the

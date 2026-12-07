@@ -9,7 +9,7 @@ import { ApiError } from '../api/errors';
 import { PENDING_MESSAGE_ID, STATUS_CONFLICT } from '../config';
 import { dataUrl, preloadImage } from '../lib/images';
 import { findToolPart, patchToolPart, skipPendingQuestions } from '../lib/parts';
-import type { FileInput, ImageInput, Message, MessageImage, Part, SendCallbacks, SendResult, ToolPart } from '../types';
+import type { FileInput, ImageInput, Message, MessageImage, Part, SendCallbacks, SendResult, ToolPart, Upload } from '../types';
 import { summaryOf, withArtifacts } from './chats';
 import type { Slice } from './types';
 
@@ -32,6 +32,8 @@ export interface SendOptions {
   images?: ImageInput[];
   /** Text files for a new message. An edited message keeps the ones it had. */
   files?: FileInput[];
+  /** Documents uploaded for the sandbox, for a new message. An edited message keeps the ones it had. */
+  uploads?: Upload[];
   editMessageId?: string;
   regenerate?: boolean;
   answer?: { callId: string; text: string };
@@ -174,7 +176,7 @@ export const createSendSlice: Slice<SendSlice> = (set, get) => {
       }
     },
 
-    async send({ content = '', images = [], files = [], editMessageId, regenerate, answer }) {
+    async send({ content = '', images = [], files = [], uploads = [], editMessageId, regenerate, answer }) {
       if (get().streaming) return;
       let created = false;
       if (!get().chat) {
@@ -189,6 +191,9 @@ export const createSendSlice: Slice<SendSlice> = (set, get) => {
         if (isCurrent()) get().updateChat((c) => ({ ...c, messages: fn(c.messages) }));
       };
 
+      // the replies an edit or regenerate removes may have added versions to older artifacts: once the backend
+      // has taken them back, the chat's artifacts are loaded again
+      let refreshArtifacts = false;
       // optimistic local update
       if (answer) {
         if (!findToolPart(get().chat!.messages, answer.callId)) return;
@@ -202,18 +207,19 @@ export const createSendSlice: Slice<SendSlice> = (set, get) => {
           if (i > -1) {
             shown = messages[i].images ?? [];
             files = messages[i].files ?? [];
-            get().forgetArtifacts(messages.slice(i));
+            uploads = messages[i].uploads ?? [];
+            refreshArtifacts = get().forgetArtifacts(messages.slice(i));
             messages = messages.slice(0, i);
           }
         }
         if (regenerate) {
           let end = messages.length;
           while (end > 0 && messages[end - 1].role === 'assistant') end--;
-          get().forgetArtifacts(messages.slice(end));
+          refreshArtifacts = get().forgetArtifacts(messages.slice(end));
           messages = messages.slice(0, end);
         } else {
           const key = `pending-${Date.now()}`;
-          messages = [...messages, { id: PENDING_MESSAGE_ID, key, role: 'user', content, images: shown, files }];
+          messages = [...messages, { id: PENDING_MESSAGE_ID, key, role: 'user', content, images: shown, files, uploads }];
           set({ enterKey: key });
         }
         setMessages(() => messages);
@@ -254,6 +260,7 @@ export const createSendSlice: Slice<SendSlice> = (set, get) => {
             content: answer ? '' : content,
             ...(images.length && !editMessageId && !regenerate && !answer ? { images } : {}),
             ...(files.length && !editMessageId && !regenerate && !answer ? { files } : {}),
+            ...(uploads.length && !editMessageId && !regenerate && !answer ? { uploadIds: uploads.map((u) => u.id) } : {}),
             providerId: sel.providerId,
             model: sel.model,
             editMessageId,
@@ -273,7 +280,7 @@ export const createSendSlice: Slice<SendSlice> = (set, get) => {
           live.clear();
           set((s) => ({ threadVersion: s.threadVersion + 1 }));
           if (!get().composerText) get().setComposerText(content);
-          if (!editMessageId && !get().attachments.length && !get().attachedFiles.length) get().setAttachments(images, files);
+          if (!editMessageId && !get().attachments.length && !get().attachedFiles.length && !get().attachedDocs.length) get().setAttachments(images, files, uploads);
           get().toast(e.message);
           return;
         }
@@ -295,6 +302,7 @@ export const createSendSlice: Slice<SendSlice> = (set, get) => {
         live.fail(e.message);
       } finally {
         live.end();
+        if (refreshArtifacts) void get().reloadArtifacts(chatId);
       }
     },
   };

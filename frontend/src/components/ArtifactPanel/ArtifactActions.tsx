@@ -1,12 +1,13 @@
 import { useCopyFeedback } from '../../hooks/useCopyFeedback';
-import { artifactFilename, isReport } from '../../lib/artifacts';
+import { artifactFilename, isFile, isReport } from '../../lib/artifacts';
 import { downloadText } from '../../lib/download';
 import { getStore, useStore } from '../../store';
 import type { Artifact } from '../../types';
 import { CheckIcon, CopyIcon, DownloadIcon, SpinnerIcon, TrashIcon } from '../common/icons';
+import { DownloadLink } from './FileView';
 
 /** Copy, download and delete for the artifact on show. A report downloads as a PDF, which takes a
-    moment to make, and has no Copy: its HTML is not something to read. */
+    moment to make, and has no Copy: its HTML is not something to read. A file just downloads, at the version on show. */
 export function ArtifactActions({ artifact: a }: { artifact: Artifact }) {
   const [copied, copy] = useCopyFeedback();
   const { toast, confirm, deleteArtifact, downloadReport } = getStore();
@@ -28,7 +29,9 @@ export function ArtifactActions({ artifact: a }: { artifact: Artifact }) {
 
   return (
     <>
-      {report ? (
+      {isFile(a) ? (
+        <DownloadLink artifact={a} className="btn small" />
+      ) : report ? (
         <button className="btn small" aria-busy={makingPdf} disabled={makingPdf} onClick={() => downloadReport(a)}>
           {makingPdf ? <SpinnerIcon /> : <DownloadIcon size={14} />}
           {makingPdf ? 'Making the PDF…' : 'Download PDF'}

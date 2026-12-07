@@ -21,6 +21,8 @@ const (
 	WebSearch      = "web_search"
 	FetchPage      = "fetch_page"
 	RunCommand     = "run_command"
+	ViewFile       = "view_file"
+	CopyArtifact   = "copy_artifact"
 	// UseSkill is offered whenever the user has enabled skills, whatever the groups.
 	UseSkill = "use_skill"
 )
@@ -164,16 +166,49 @@ var defs = map[string][]llm.Tool{
 	GroupSandbox: {
 		{
 			Name: RunCommand,
-			Description: "Run a shell command (sh -c) in this chat's own Linux machine and return its exit code, stdout " +
-				"and stderr. The machine is Alpine Linux on aarch64 with python3, pip, numpy, matplotlib, openpyxl, " +
-				"xlsxwriter, pypdf, python-docx, python-pptx, lxml and pillow; `sudo apk add` installs more. " +
-				"It reaches the public internet but not the user's computer or network. Commands run as `user` in " +
-				"/home/user, one after another; files persist between calls and later in the chat, but processes " +
-				"do not outlive their command. The user cannot see the machine's files: report what matters in your reply.",
+			Description: "Runs a shell command (sh -c) in this chat's Linux sandbox, in " + config.WorkspaceDir + ", and " +
+				"returns its exit code and output.\n\n" +
+				"Use it to make or change files: Word, Excel, PowerPoint, PDF, charts, images, data. The sandbox is kept " +
+				"between replies for as long as the chat exists.\n\n" +
+				"- " + config.UploadsDir + "/ holds the files the user attached.\n" +
+				"- Write every file the user should get to " + config.OutputsDir + "/. Each file there becomes an artifact " +
+				"the user can open and download when the command ends, and writing the same path again later adds a new " +
+				"version. Keep scratch files elsewhere in " + config.WorkspaceDir + ".\n" +
+				"- It is Alpine Linux on aarch64. Python 3 has numpy, pandas, matplotlib, openpyxl, xlsxwriter, pypdf, " +
+				"reportlab, python-docx, python-pptx, lxml and pillow; poppler-utils (pdftotext, pdftoppm) is installed. " +
+				"`sudo apk add` and `pip install` add more; the network reaches the public internet, but not the " +
+				"user's computer or network.\n" +
+				"- Commands run as `user`, one after another; processes don't outlive their command.\n" +
+				"- openpyxl saves formulas without their results. Klean computes them for its preview, and Excel does " +
+				"when the file is opened.\n" +
+				"- Before you finish a document, look at it with view_file and fix what looks wrong.",
 			Parameters: object([]string{"command"}, obj{
 				"command": str("The shell command. Use && to chain steps and heredocs to write files."),
 				"timeout": obj{"type": "integer", "minimum": 1, "maximum": config.MaxCommandTimeout,
 					"description": fmt.Sprintf("Seconds before the command is killed. Default %d.", config.DefaultCommandTimeout)},
+			}),
+		},
+		{
+			Name: ViewFile,
+			Description: fmt.Sprintf("Shows you a file in the sandbox as images, to check how it looks: an image (PNG, "+
+				"JPEG, GIF, WebP, SVG), or the pages of a PDF. Only you see them. At most %d pages a call. "+
+				"For a Word, PowerPoint or Excel file, make a PDF of it first if you can, or check its content with a command.",
+				config.MaxViewPages),
+			Parameters: object([]string{"path"}, obj{
+				"path": str("The file: an absolute path, or one relative to " + config.WorkspaceDir + "."),
+				"pages": str(fmt.Sprintf(`For a PDF: one page ("2") or a range ("1-3"). Default: the first %d pages.`,
+					config.MaxViewPages)),
+			}),
+		},
+		{
+			Name: CopyArtifact,
+			Description: "Copies one of this chat's artifacts into the sandbox at " + config.ArtifactsDir + "/, so commands " +
+				"can use it: a page, report, SVG, document or source file as its text, or a file as its bytes. Use it " +
+				"instead of writing the content out yourself. Returns the path.",
+			Parameters: object([]string{"id"}, obj{
+				"id": str("The artifact's id."),
+				"version": obj{"type": "integer", "minimum": 1,
+					"description": "The version to copy. Default: the current one."},
 			}),
 		},
 	},
@@ -212,8 +247,10 @@ var guidance = map[string]string{
 		"For anything else, pick a sensible default and mention it.",
 	GroupWeb: "Use web_search for recent or uncertain facts and fetch_page to read a result. " +
 		"When your answer relies on web results, cite the URLs you used.",
-	GroupSandbox: "Use run_command to compute, test code or process files instead of guessing results. " +
-		"The machine is emulated and slow: keep commands short and avoid needless installs.",
+	GroupSandbox: "Use run_command to compute, test code, process files and make documents instead of guessing " +
+		"results. Files the user should get go in " + config.OutputsDir + "/, where each becomes an artifact; " +
+		"don't also paste their content into your reply. The machine is emulated and slow: keep commands short and " +
+		"avoid needless installs.",
 }
 
 // Guidance is appended to the instructions when tools are offered. It returns

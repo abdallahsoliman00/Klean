@@ -300,13 +300,13 @@ func TestArtifactLibraryAndVersions(t *testing.T) {
 	id := e.chat().Artifacts[0].ID
 
 	e.do("GET", "/artifacts", nil, &library)
-	if len(library) != 1 || keys(library[0]) != "chatId,chatTitle,createdAt,id,kind,language,title,updatedAt,version" ||
+	if len(library) != 1 || keys(library[0]) != "chatId,chatTitle,createdAt,file,id,kind,language,title,updatedAt,version" ||
 		library[0]["id"] != id || library[0]["chatId"] != e.chatID || library[0]["version"] != 2.0 {
 		t.Fatalf("library: %+v", library)
 	}
 	var versions []map[string]any
 	e.do("GET", "/artifacts/"+id+"/versions", nil, &versions)
-	if len(versions) != 2 || keys(versions[0]) != "content,createdAt,title,version" ||
+	if len(versions) != 2 || keys(versions[0]) != "content,createdAt,file,title,version" ||
 		versions[0]["version"] != 1.0 || versions[0]["title"] != "Demo page" ||
 		versions[1]["version"] != 2.0 || versions[1]["title"] != "Demo page (updated)" ||
 		versions[0]["content"] == versions[1]["content"] {

@@ -49,3 +49,7 @@
 .box .thumbs+.file-chips{padding-top:8px}
 .msg.user .file-chips{justify-content:flex-end;max-width:82%;margin-bottom:6px}
 .msg.user .file-chip{padding-right:10px;animation:none}
+.file-chip.doc{padding-left:8px}
+.doc-body{display:flex;align-items:center;gap:6px;min-width:0;color:inherit;text-decoration:none}
+a.doc-body:hover .file-name{text-decoration:underline;text-underline-offset:3px}
+.file-size{flex:none;color:var(--faint);font-size:12px;padding-right:4px}

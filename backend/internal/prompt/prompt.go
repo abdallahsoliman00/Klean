@@ -34,6 +34,9 @@ type Call struct {
 	Name      string
 	Arguments string // JSON object
 	Output    string // what the model was told the call returned
+	// Images the call showed the model (view_file). They go in a user
+	// message after the output: tool outputs can't carry images everywhere.
+	Images []Image
 }
 
 // EstimateTokens is rough and model-agnostic: config.CharsPerToken characters
@@ -54,8 +57,12 @@ func Cost(turns []Turn) int {
 func cost(t Turn) int {
 	if t.Call != nil {
 		// Sent as two items: the call and its output.
+		images := 0
+		if len(t.Call.Images) > 0 {
+			images = len(t.Call.Images)*config.ImageTokens + config.PerMessageOverhead
+		}
 		return EstimateTokens(t.Call.Name) + EstimateTokens(t.Call.Arguments) +
-			EstimateTokens(t.Call.Output) + 2*config.PerMessageOverhead
+			EstimateTokens(t.Call.Output) + 2*config.PerMessageOverhead + images
 	}
 	return EstimateTokens(t.Content) + len(t.Images)*config.ImageTokens + config.PerMessageOverhead
 }

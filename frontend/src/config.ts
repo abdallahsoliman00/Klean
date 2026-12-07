@@ -28,6 +28,11 @@ export const ENDPOINTS = {
   artifact: (id: string) => `/artifacts/${id}`,
   artifactVersions: (id: string) => `/artifacts/${id}/versions`,
   artifactPdf: (id: string) => `/artifacts/${id}/pdf`,
+  /** A file artifact's file and its preview; `version` is optional (the current one by default). */
+  artifactFile: (id: string, version?: number) => `/artifacts/${id}/file` + (version ? `?version=${version}` : ''),
+  artifactPreview: (id: string, version?: number) => `/artifacts/${id}/preview` + (version ? `?version=${version}` : ''),
+  uploads: '/uploads',
+  upload: (id: string) => `/uploads/${id}`,
   image: (id: string) => `/images/${id}`,
   skills: '/skills',
   skill: (id: string) => `/skills/${id}`,
@@ -54,6 +59,8 @@ export const STATUS_NO_CONTENT = 204;
 export const STATUS_INVALID = 422;
 /** HTTP status for "already gone". */
 export const STATUS_NOT_FOUND = 404;
+/** HTTP status for an upload that is too large. */
+export const STATUS_TOO_LARGE = 413;
 /** HTTP status when the backend can't make a report's PDF: no Chromium-based browser on this machine. */
 export const STATUS_NOT_IMPLEMENTED = 501;
 /** HTTP status when the backend's browser failed to make the PDF, or took too long. */
@@ -228,6 +235,13 @@ export const IMAGE_DOWNSCALE = { maxSide: 2048, quality: 0.85 } as const;
 export const MAX_FILES_PER_MESSAGE = 8;
 export const MAX_FILE_BYTES = 512 * 1024;
 
+/* ---------- documents for the sandbox (the backend enforces the same limits) ---------- */
+
+/** Attached files with these extensions are uploaded into the chat's sandbox instead of being read as text. */
+export const DOCUMENT_EXTENSIONS: readonly string[] = ['docx', 'xlsx', 'pptx', 'pdf', 'csv'];
+export const MAX_DOCUMENTS_PER_MESSAGE = 8;
+export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
+
 /* ---------- skills (the backend enforces the same limits) ---------- */
 
 export const SKILL_NAME_MAX_CHARS = 64;
@@ -254,7 +268,7 @@ export const TOOL_GROUPS: readonly { key: ToolGroup; name: string; sub: string }
   { key: 'artifacts', name: 'Artifacts', sub: 'Pages, documents and code that open beside the chat' },
   { key: 'ask', name: 'Ask questions', sub: 'Let the model check with you instead of guessing' },
   { key: 'web', name: 'Web search', sub: 'Search the web and read pages' },
-  { key: 'sandbox', name: 'Run commands', sub: 'A Linux machine for each chat, with Python' },
+  { key: 'sandbox', name: 'Run commands', sub: 'A Linux machine for each chat that can read and make files' },
 ];
 
 /* ---------- run_command's machines (api/sandbox.ts) ---------- */
@@ -270,6 +284,10 @@ export const SANDBOX = {
   diskBytes: 4 * 1024 ** 3,
   /** Most bytes of stdout and of stderr a command may print; past it the command is killed. */
   maxOutputBytes: 8 * 1024 ** 2,
+  /** The same for a file the backend reads out of the machine: as large as an output it keeps (config.MaxOutputFileBytes). */
+  maxFileBytes: 25 * 1024 ** 2,
+  /** How long a killed command has to end before its connection is closed, keeping what it printed. */
+  killGraceMs: 2_000,
   /** How long a machine has to power off before it is stopped. */
   shutdownMs: 10_000,
   /** Wait before connecting again when the backend goes away. */
@@ -292,12 +310,38 @@ export const ARTIFACT_KIND_LABELS: Record<string, string> = {
   markdown: 'Document',
   code: 'Code',
   report: 'PDF report',
+  file: 'File',
 };
+
+/** The kind of a file made in the sandbox: shown as a preview or a download, never as text. */
+export const FILE_KIND = 'file';
 
 /** A report is a document to read and download as a PDF; its HTML is never shown. */
 export const REPORT_KIND = 'report';
 /** The tools whose result is a new artifact. */
 export const ARTIFACT_CREATE_TOOLS: readonly string[] = ['create_artifact', 'create_report'];
+/** Every tool that makes artifacts or adds versions to them: editing or regenerating a message undoes what its replies did. */
+export const ARTIFACT_TOOLS: readonly string[] = [...ARTIFACT_CREATE_TOOLS, 'update_artifact', 'edit_artifact', 'run_command'];
+
+/* ---------- files (lib/fileTypes.ts) ---------- */
+
+/** File types by extension, with the label they are shown with. Anything else is "other". */
+export const FILE_TYPES = {
+  word: { label: 'Word document', extensions: ['docx', 'doc', 'odt', 'rtf'] },
+  excel: { label: 'Excel workbook', extensions: ['xlsx', 'xls', 'xlsm', 'ods'] },
+  powerpoint: { label: 'PowerPoint deck', extensions: ['pptx', 'ppt', 'odp'] },
+  pdf: { label: 'PDF', extensions: ['pdf'] },
+  csv: { label: 'CSV file', extensions: ['csv', 'tsv'] },
+  image: { label: 'Image', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'] },
+  other: { label: 'File', extensions: [] },
+} as const;
+export type FileType = keyof typeof FILE_TYPES;
+/** A sheet preview shows at most this much; the backend cuts it there. */
+export const SHEET_PREVIEW_LIMITS = { rows: 1000, cols: 100 } as const;
+/** Sheet cells longer than this get a tooltip with the whole value. */
+export const SHEET_CELL_TOOLTIP_CHARS = 30;
+/** Opens the browser's PDF viewer without its thumbnails sidebar. */
+export const PDF_VIEWER_HASH = '#navpanes=0&pagemode=none';
 
 /** highlight.js language for kinds that are not "code". */
 export const ARTIFACT_KIND_LANGUAGE: Record<string, string> = { html: 'xml', svg: 'xml', markdown: 'markdown' };

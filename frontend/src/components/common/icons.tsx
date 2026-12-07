@@ -1,5 +1,6 @@
 /* Every icon in the app. Line icons use currentColor, so they follow the text colour. */
 import type { SVGProps } from 'react';
+import type { FileType } from '../../config';
 
 type IconProps = { size?: number; className?: string };
 
@@ -118,6 +119,30 @@ export const StopIcon = () => (
 );
 export const ArrowDownIcon = () => (
   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round"><path d="M6 2v8M2.5 6.5L6 10l3.5-3.5" /></svg>
+);
+
+export const EyeIcon = (p: IconProps) => (
+  <Line {...p} strokeLinecap="round" strokeLinejoin="round"><path d="M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8z" /><circle cx="8" cy="8" r="2" /></Line>
+);
+
+/* file types (lib/fileTypes.ts): a page with a mark for each, coloured by .ftype-* in common.css */
+const PAGE = 'M3.5 1.8h6l3 3v9.4h-9z';
+const FILE_MARKS: Record<FileType, React.JSX.Element> = {
+  word: <path d="M5.6 7.5l.9 4 1.5-3 1.5 3 .9-4" />,
+  excel: <path d="M5.5 7.3h5v5h-5zM5.5 9.8h5M8 7.3v5" />,
+  powerpoint: <path d="M5.5 7.3h5v3.4h-5zM8 10.7v1.8M6.4 12.5h3.2" />,
+  pdf: <path d="M5.5 12.3c1.7-1.2 3-3.3 3-5 0-.8-.8-.8-.8 0 0 1.7 1.6 3.9 3 4.3.7.2.8-.5.1-.6-1.7-.3-3.6.4-5.3 1.3z" />,
+  csv: <path d="M5.7 7.6v4.6M8 7.6v4.6M10.3 7.6v4.6" />,
+  image: <path d="M5.3 12l1.9-2.4 1.4 1.5 1-1.1 1.4 2zM9.6 7.6v.1" />,
+  other: <path d="M5.8 8.5h4.4M5.8 11h4.4" />,
+};
+/** A file of the given type: Word, Excel, PowerPoint, PDF, CSV, image or other. */
+export const FileIcon = ({ type, size = 16 }: { type: FileType; size?: number }) => (
+  <Line size={size} className={'ftype ftype-' + type} strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round">
+    <path d={PAGE} />
+    <path d="M9.5 1.8v3h3" />
+    {FILE_MARKS[type]}
+  </Line>
 );
 
 /* artifact kinds, on an 18-unit grid */

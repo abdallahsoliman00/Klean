@@ -68,7 +68,7 @@ function LibraryList() {
         {error && <div className="p-err">{error}</div>}
         {matching.map((a) => (
           <button key={a.id} type="button" className="p-item" onClick={() => openFromLibrary(a)}>
-            <Glyph kind={a.kind} />
+            <Glyph kind={a.kind} file={a.file} />
             <span className="a-text">
               <span className="a-title">{a.title || 'Untitled'}</span>
               <span className="a-meta">

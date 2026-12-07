@@ -284,6 +284,12 @@ var triggers = []struct {
 	{"/run", "run_command", func(in input) map[string]any {
 		return map[string]any{"command": after(in.lastUser, "/run", "echo hello")}
 	}},
+	{"/view", "view_file", func(in input) map[string]any {
+		return map[string]any{"path": after(in.lastUser, "/view", "outputs/chart.png")}
+	}},
+	{"/copy", "copy_artifact", func(in input) map[string]any {
+		return map[string]any{"id": after(in.lastUser, "/copy", "")}
+	}},
 	{"/webloop", "web_search", func(input) map[string]any {
 		return map[string]any{"query": "loop"}
 	}},

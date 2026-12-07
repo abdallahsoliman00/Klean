@@ -10,6 +10,7 @@ import (
 
 	"klean/backend/internal/config"
 	"klean/backend/internal/llm"
+	"klean/backend/internal/prompt"
 	"klean/backend/internal/store"
 	"klean/backend/internal/tools"
 )
@@ -26,7 +27,8 @@ func failTool(format string, a ...any) error { return &toolFailure{msg: fmt.Spri
 type outcome struct {
 	result  any
 	output  string
-	pending bool // ask_user: no result until the user answers
+	images  []prompt.Image // view_file: shown to the model with the output, and not saved
+	pending bool           // ask_user: no result until the user answers
 }
 
 // runTool carries out one call and returns its finished part. A tool that
@@ -65,6 +67,9 @@ func (t *turn) runTool(ctx context.Context, call llm.ToolCall) (store.Part, erro
 	}
 	part.Status, part.Output = store.StatusDone, out.output
 	part.Result, _ = json.Marshal(out.result)
+	if len(out.images) > 0 {
+		t.images[call.ID] = out.images
+	}
 	return part, nil
 }
 
@@ -108,6 +113,10 @@ func (t *turn) dispatch(ctx context.Context, name string, part *store.Part) (out
 		return t.webSearch(ctx, part.Args)
 	case tools.RunCommand:
 		return t.runCommand(ctx, part.Args)
+	case tools.ViewFile:
+		return t.viewFile(ctx, part.Args)
+	case tools.CopyArtifact:
+		return t.copyArtifact(ctx, part.Args)
 	default:
 		return t.fetchPage(ctx, part.Args)
 	}
@@ -219,7 +228,27 @@ func (t *turn) updateArtifact(raw json.RawMessage) (outcome, error) {
 	if strings.TrimSpace(args.Content) == "" {
 		return outcome{}, failTool("content is empty. Send the complete new content.")
 	}
-	return t.saveArtifact(args.ID, args.Content, args.Title)
+	a, err := t.textArtifact(args.ID)
+	if err != nil {
+		return outcome{}, err
+	}
+	return t.saveArtifact(a.ID, args.Content, args.Title)
+}
+
+// textArtifact is the chat's artifact with that id, which must be text:
+// a file made in the sandbox can't be edited as text.
+func (t *turn) textArtifact(id string) (*store.Artifact, error) {
+	a, err := t.s.db.Artifact(strings.TrimSpace(id))
+	if err != nil {
+		return nil, err
+	}
+	if a == nil || a.ChatID != t.chatID {
+		return nil, missingArtifact(id)
+	}
+	if a.Kind == config.KindFile {
+		return nil, failTool("%s is a file made in the sandbox, so it can't be edited as text. Change it with run_command.", a.Title)
+	}
+	return a, nil
 }
 
 // editArtifact replaces unique passages of the artifact's current content.
@@ -232,12 +261,9 @@ func (t *turn) editArtifact(raw json.RawMessage) (outcome, error) {
 	if err := parseArgs(raw, &args); err != nil {
 		return outcome{}, err
 	}
-	a, err := t.s.db.Artifact(strings.TrimSpace(args.ID))
+	a, err := t.textArtifact(args.ID)
 	if err != nil {
 		return outcome{}, err
-	}
-	if a == nil || a.ChatID != t.chatID {
-		return outcome{}, missingArtifact(args.ID)
 	}
 	content, err := tools.ApplyEdits(a.Content, args.Edits)
 	if err != nil {

@@ -34,6 +34,11 @@ export interface ToolArgs {
   options?: { label: string; description?: string }[];
   name?: string;
   command?: string;
+  /** view_file */
+  path?: string;
+  pages?: string;
+  /** copy_artifact */
+  version?: number;
 }
 
 export interface SearchResult {
@@ -60,6 +65,21 @@ export interface ToolResult {
   /** run_command: null when a signal ended the command. */
   exitCode?: number | null;
   signal?: number | null;
+  /** run_command: it ran past its timeout and was stopped. */
+  timedOut?: boolean;
+  /** run_command: every artifact it made or added a version to, in order. */
+  artifacts?: SavedArtifact[];
+  /** view_file and copy_artifact: the file in the sandbox. */
+  path?: string;
+  /** view_file: how many pages it showed. */
+  pages?: number;
+}
+
+/** An artifact a command made, or added a version to. */
+export interface SavedArtifact {
+  artifactId: string;
+  title: string;
+  version: number;
 }
 
 export interface TextPart {
@@ -93,6 +113,14 @@ export interface FileInput {
   text: string;
 }
 
+/** A document uploaded for the sandbox (POST /uploads). Its bytes are at GET /uploads/:id. */
+export interface Upload {
+  id: string;
+  name: string;
+  mediaType: string;
+  size: number;
+}
+
 /** An image a message carries. Its bytes are at GET /images/:id. */
 export interface MessageImage {
   id: string;
@@ -107,6 +135,7 @@ export interface Message {
   content: string;
   images?: MessageImage[] | null;
   files?: FileInput[] | null;
+  uploads?: Upload[] | null;
   parts?: Part[] | null;
   model?: string | null;
   stopped?: boolean;
@@ -158,13 +187,31 @@ export interface ChatSummary extends Partial<ChatSettings> {
   updatedAt: number;
 }
 
+/** The file of a file artifact (kind "file"), made in the sandbox. */
+export interface FileInfo {
+  /** Its path under the outputs folder, e.g. "charts/q1.png"; also the download name. */
+  name: string;
+  mediaType: string;
+  size: number;
+  /** What GET /artifacts/:id/preview gives: the PDF or image itself, or a SheetPreview. Null: none. */
+  preview: 'pdf' | 'sheet' | 'image' | null;
+}
+
+/** A workbook or CSV file's cells as they display: null for empty ones. */
+export interface SheetPreview {
+  sheets: { name: string; rows: (string | null)[][]; truncated: boolean }[];
+}
+
 export interface Artifact {
   id: string;
   chatId?: string;
   title: string;
   kind: string;
   language: string;
+  /** "" for a file. */
   content: string;
+  /** Set for a file, at the current version. */
+  file?: FileInfo | null;
   version: number;
   createdAt: number;
   updatedAt: number;
@@ -175,6 +222,7 @@ export interface ArtifactVersion {
   version: number;
   title: string;
   content: string;
+  file?: FileInfo | null;
   createdAt: number;
 }
 
@@ -228,6 +276,8 @@ export interface SendBody {
   content: string;
   images?: ImageInput[];
   files?: FileInput[];
+  /** Documents uploaded with POST /uploads, not yet sent with a message. */
+  uploadIds?: string[];
   providerId: string | null;
   model: string | null;
   editMessageId?: string;
@@ -294,6 +344,16 @@ export interface Api {
     /** A report as a PDF with real text, rendered by a browser on the backend's machine. Rejects with
         status 501 when there is none; the caller then makes the PDF itself (lib/reportDownload). */
     pdf(id: string): Promise<Blob>;
+    /** Where a file artifact's file is, at a version (the current one by default), as a download. */
+    fileUrl(id: string, version?: number): string;
+    /** A file artifact's preview at a version: the PDF or image, or a SheetPreview's JSON. */
+    preview(id: string, version: number): Promise<Blob>;
+  };
+  uploads: {
+    /** Uploads a document for the sandbox. Rejects with status 413 when it is too large. */
+    create(file: File, signal?: AbortSignal): Promise<Upload>;
+    /** Where an upload's bytes are, as a download. */
+    url(id: string): string;
   };
   presets: {
     list(): Promise<Preset[]>;

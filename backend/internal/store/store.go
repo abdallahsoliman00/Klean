@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"klean/backend/internal/config"
+	"klean/backend/internal/files"
 
 	_ "modernc.org/sqlite" // pure-Go driver, registers "sqlite"
 )
@@ -90,6 +91,43 @@ CREATE TABLE IF NOT EXISTS artifact_versions (
     PRIMARY KEY (artifact_id, version)
 );
 
+-- The bytes of a file artifact at each version, and its preview when it has
+-- one (a sheet's JSON; an image or a PDF is its own preview).
+CREATE TABLE IF NOT EXISTS artifact_blobs (
+    artifact_id  TEXT NOT NULL,
+    version      INTEGER NOT NULL,
+    data         BLOB NOT NULL,
+    preview      BLOB,
+    PRIMARY KEY (artifact_id, version),
+    FOREIGN KEY (artifact_id, version) REFERENCES artifact_versions(artifact_id, version) ON DELETE CASCADE
+);
+
+-- Which artifact a file in the sandbox's outputs folder became, so writing
+-- the same path again adds a version.
+CREATE TABLE IF NOT EXISTS sandbox_outputs (
+    chat_id      TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    path         TEXT NOT NULL,
+    artifact_id  TEXT NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE,
+    PRIMARY KEY (chat_id, path)
+);
+
+-- Documents the user uploaded for the sandbox. message_id is NULL until the
+-- upload is sent with a message; sandbox_name is its file name in the
+-- sandbox, unique in the chat.
+CREATE TABLE IF NOT EXISTS uploads (
+    id            TEXT PRIMARY KEY,
+    message_id    TEXT REFERENCES messages(id) ON DELETE CASCADE,
+    chat_id       TEXT,
+    name          TEXT NOT NULL,
+    sandbox_name  TEXT NOT NULL DEFAULT '',
+    media_type    TEXT NOT NULL,
+    size          INTEGER NOT NULL,
+    data          BLOB NOT NULL,
+    position      INTEGER NOT NULL DEFAULT 0,
+    created_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS uploads_message ON uploads(message_id, position);
+
 CREATE TABLE IF NOT EXISTS settings (
     key    TEXT PRIMARY KEY,
     value  TEXT NOT NULL
@@ -122,6 +160,11 @@ var addedColumns = []struct{ table, column, decl string }{
 	{"messages", "parts", "TEXT"},
 	{"chats", "favorite", "INTEGER NOT NULL DEFAULT 0"},
 	{"messages", "files", "TEXT"},
+	// A file artifact's file (files.Info as JSON); NULL for text artifacts.
+	{"artifacts", "file", "TEXT"},
+	{"artifact_versions", "file", "TEXT"},
+	// The newest message when the version was saved, like artifacts.after_seq.
+	{"artifact_versions", "after_seq", "INTEGER NOT NULL DEFAULT 0"},
 }
 
 type Provider struct {
@@ -160,15 +203,16 @@ type ChatWithMessages struct {
 // it is absent for user messages and for rows written before tools existed.
 // Images is set on user messages that have pictures attached.
 type Message struct {
-	ID        string  `json:"id"`
-	Role      string  `json:"role"`
-	Content   string  `json:"content"`
-	Model     *string `json:"model"`
-	Stopped   bool    `json:"stopped"`
-	CreatedAt int64   `json:"createdAt"`
-	Parts     []Part  `json:"parts,omitempty"`
-	Images    []Image `json:"images,omitempty"`
-	Files     []File  `json:"files,omitempty"`
+	ID        string   `json:"id"`
+	Role      string   `json:"role"`
+	Content   string   `json:"content"`
+	Model     *string  `json:"model"`
+	Stopped   bool     `json:"stopped"`
+	CreatedAt int64    `json:"createdAt"`
+	Parts     []Part   `json:"parts,omitempty"`
+	Images    []Image  `json:"images,omitempty"`
+	Files     []File   `json:"files,omitempty"`
+	Uploads   []Upload `json:"uploads,omitempty"`
 }
 
 // File is a text file the user attached to a message.
@@ -272,37 +316,49 @@ func decodeParts(raw sql.NullString) ([]Part, error) {
 
 // Artifact is a document, page or file the model wrote for the side panel.
 type Artifact struct {
-	ID        string `json:"id"`
-	ChatID    string `json:"chatId"`
-	Title     string `json:"title"`
-	Kind      string `json:"kind"`     // html, svg, markdown, code or report
-	Language  string `json:"language"` // "" unless kind is code
-	Content   string `json:"content"`
-	Version   int    `json:"version"`
-	CreatedAt int64  `json:"createdAt"`
-	UpdatedAt int64  `json:"updatedAt"`
+	ID        string      `json:"id"`
+	ChatID    string      `json:"chatId"`
+	Title     string      `json:"title"`
+	Kind      string      `json:"kind"`     // html, svg, markdown, code, report or file
+	Language  string      `json:"language"` // "" unless kind is code
+	Content   string      `json:"content"`  // "" for a file
+	File      *files.Info `json:"file"`     // set for a file, at the current version
+	Version   int         `json:"version"`
+	CreatedAt int64       `json:"createdAt"`
+	UpdatedAt int64       `json:"updatedAt"`
 }
 
 // ArtifactVersion is an artifact as it was at one version.
 type ArtifactVersion struct {
-	Version   int    `json:"version"`
-	Title     string `json:"title"`
-	Content   string `json:"content"`
-	CreatedAt int64  `json:"createdAt"`
+	Version   int         `json:"version"`
+	Title     string      `json:"title"`
+	Content   string      `json:"content"`
+	File      *files.Info `json:"file"`
+	CreatedAt int64       `json:"createdAt"`
+}
+
+// ArtifactContent is what an artifact holds at a version: text, or a file
+// with its bytes and the preview made of them (nil for none, or when the
+// file is its own preview).
+type ArtifactContent struct {
+	Kind, Language, Content string
+	File                    *files.Info
+	Data, Preview           []byte
 }
 
 // LibraryArtifact is an artifact as the library lists it: no content, which
 // can be large, and the title of its chat.
 type LibraryArtifact struct {
-	ID        string `json:"id"`
-	ChatID    string `json:"chatId"`
-	ChatTitle string `json:"chatTitle"`
-	Title     string `json:"title"`
-	Kind      string `json:"kind"`
-	Language  string `json:"language"`
-	Version   int    `json:"version"`
-	CreatedAt int64  `json:"createdAt"`
-	UpdatedAt int64  `json:"updatedAt"`
+	ID        string      `json:"id"`
+	ChatID    string      `json:"chatId"`
+	ChatTitle string      `json:"chatTitle"`
+	Title     string      `json:"title"`
+	Kind      string      `json:"kind"`
+	Language  string      `json:"language"`
+	File      *files.Info `json:"file"`
+	Version   int         `json:"version"`
+	CreatedAt int64       `json:"createdAt"`
+	UpdatedAt int64       `json:"updatedAt"`
 }
 
 // ChatPatch holds the columns to change; nil fields are left alone.
@@ -371,7 +427,7 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 	}
-	_, err := db.Exec(recordVersions + " WHERE id NOT IN (SELECT artifact_id FROM artifact_versions)")
+	_, err := db.Exec(fmt.Sprintf(recordVersions, "after_seq") + " WHERE id NOT IN (SELECT artifact_id FROM artifact_versions)")
 	return err
 }
 
@@ -672,21 +728,27 @@ func getMessage(q queryer, id string) (*Message, error) {
 		return nil, err
 	}
 	images, err := queryImages(q, "i.message_id = ?", id)
-	m.Images = images[id]
+	if err != nil {
+		return nil, err
+	}
+	uploads, err := queryUploads(q, "message_id = ?", id)
+	m.Images, m.Uploads = images[id], uploads[id]
 	return m, err
 }
 
 // AddMessage appends a message. parts is nil for user messages.
 func (d *DB) AddMessage(chatID, role, content, model string, stopped bool, parts []Part) (*Message, error) {
-	return d.addMessage(chatID, role, content, model, stopped, parts, nil, nil)
+	return d.addMessage(chatID, role, content, model, stopped, parts, nil, nil, nil)
 }
 
-// AddUserMessage appends a user message with the pictures and files attached to it.
-func (d *DB) AddUserMessage(chatID, content string, images []NewImage, files []File) (*Message, error) {
-	return d.addMessage(chatID, "user", content, "", false, nil, images, files)
+// AddUserMessage appends a user message with the pictures, files and uploads
+// attached to it. It fails with ErrUploadUnavailable when an upload is
+// unknown or already sent with another message.
+func (d *DB) AddUserMessage(chatID, content string, images []NewImage, files []File, uploadIDs []string) (*Message, error) {
+	return d.addMessage(chatID, "user", content, "", false, nil, images, files, uploadIDs)
 }
 
-func (d *DB) addMessage(chatID, role, content, model string, stopped bool, parts []Part, images []NewImage, files []File) (*Message, error) {
+func (d *DB) addMessage(chatID, role, content, model string, stopped bool, parts []Part, images []NewImage, files []File, uploadIDs []string) (*Message, error) {
 	tx, err := d.sql.Begin()
 	if err != nil {
 		return nil, err
@@ -697,6 +759,9 @@ func (d *DB) addMessage(chatID, role, content, model string, stopped bool, parts
 		return nil, err
 	}
 	if err := insertImages(tx, id, images); err != nil {
+		return nil, err
+	}
+	if err := attachUploads(tx, chatID, id, uploadIDs); err != nil {
 		return nil, err
 	}
 	if len(files) > 0 {
@@ -718,6 +783,10 @@ func (d *DB) Messages(chatID string) ([]*Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	uploads, err := queryUploads(d.sql, "chat_id = ? AND message_id IS NOT NULL", chatID)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := d.sql.Query("SELECT "+messageCols+" FROM messages WHERE chat_id = ? ORDER BY seq", chatID)
 	if err != nil {
 		return nil, err
@@ -729,7 +798,7 @@ func (d *DB) Messages(chatID string) ([]*Message, error) {
 		if err != nil {
 			return nil, err
 		}
-		m.Images = images[m.ID]
+		m.Images, m.Uploads = images[m.ID], uploads[m.ID]
 		out = append(out, m)
 	}
 	return out, rows.Err()
@@ -742,11 +811,24 @@ func (d *DB) SetMessageParts(messageID string, parts []Part) error {
 }
 
 // dropOrphanArtifacts deletes the artifacts made after the newest message
-// that is left, which are the ones the removed replies created. The message
-// exceptID, one just added in place of those removed, doesn't count as left.
+// that is left, which are the ones the removed replies created, and the
+// versions those replies added to older artifacts, which go back to the
+// version before. The message exceptID, one just added in place of those
+// removed, doesn't count as left.
 func dropOrphanArtifacts(tx *sql.Tx, chatID, exceptID string) error {
-	_, err := tx.Exec(`DELETE FROM artifacts WHERE chat_id = ? AND after_seq >= COALESCE(
-		(SELECT MAX(seq) FROM messages WHERE chat_id = ? AND id != ?), 0)`, chatID, chatID, exceptID)
+	const cut = "COALESCE((SELECT MAX(seq) FROM messages WHERE chat_id = ? AND id != ?), 0)"
+	if _, err := tx.Exec("DELETE FROM artifacts WHERE chat_id = ? AND after_seq >= "+cut, chatID, chatID, exceptID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM artifact_versions WHERE after_seq >= `+cut+`
+		AND artifact_id IN (SELECT id FROM artifacts WHERE chat_id = ?)`, chatID, exceptID, chatID); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`UPDATE artifacts SET (version, title, content, file, updated_at) = (
+			SELECT v.version, v.title, v.content, v.file, v.created_at FROM artifact_versions v
+			WHERE v.artifact_id = artifacts.id ORDER BY v.version DESC LIMIT 1)
+		WHERE chat_id = ? AND NOT EXISTS (
+			SELECT 1 FROM artifact_versions v WHERE v.artifact_id = artifacts.id AND v.version = artifacts.version)`, chatID)
 	return err
 }
 
@@ -774,6 +856,9 @@ func (d *DB) ReplaceFrom(chatID, messageID, content string) (*Message, error) {
 	}
 	// The images move first: deleting the old message would take them with it.
 	if _, err := tx.Exec("UPDATE images SET message_id = ? WHERE message_id = ?", id, messageID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec("UPDATE uploads SET message_id = ? WHERE message_id = ?", id, messageID); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec("UPDATE messages SET files = (SELECT files FROM messages WHERE id = ?) WHERE id = ?", messageID, id); err != nil {
@@ -812,15 +897,37 @@ func (d *DB) DropTrailingAssistant(chatID string) error {
 
 // ---------------- artifacts ----------------
 
-const artifactCols = "id, chat_id, title, kind, language, content, version, created_at, updated_at"
+const artifactCols = "id, chat_id, title, kind, language, content, file, version, created_at, updated_at"
 
 func scanArtifact(row interface{ Scan(...any) error }) (*Artifact, error) {
 	var a Artifact
-	err := row.Scan(&a.ID, &a.ChatID, &a.Title, &a.Kind, &a.Language, &a.Content, &a.Version, &a.CreatedAt, &a.UpdatedAt)
+	var file sql.NullString
+	err := row.Scan(&a.ID, &a.ChatID, &a.Title, &a.Kind, &a.Language, &a.Content, &file, &a.Version, &a.CreatedAt, &a.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
-	return &a, nil
+	a.File, err = decodeFile(file)
+	return &a, err
+}
+
+// decodeFile reads a file column: nil for a text artifact.
+func decodeFile(raw sql.NullString) (*files.Info, error) {
+	if !raw.Valid || raw.String == "" {
+		return nil, nil
+	}
+	var f files.Info
+	if err := json.Unmarshal([]byte(raw.String), &f); err != nil {
+		return nil, fmt.Errorf("decoding artifact file: %w", err)
+	}
+	return &f, nil
+}
+
+func encodeFile(f *files.Info) any {
+	if f == nil {
+		return nil
+	}
+	b, _ := json.Marshal(f)
+	return string(b)
 }
 
 // Artifacts lists a chat's artifacts, oldest first. Never nil, so it encodes as [].
@@ -853,7 +960,7 @@ func (d *DB) Artifact(id string) (*Artifact, error) {
 // LibraryArtifacts lists the artifacts of every chat that isn't deleted,
 // newest change first. Never nil, so it encodes as [].
 func (d *DB) LibraryArtifacts() ([]*LibraryArtifact, error) {
-	rows, err := d.sql.Query(`SELECT a.id, a.chat_id, c.title, a.title, a.kind, a.language, a.version,
+	rows, err := d.sql.Query(`SELECT a.id, a.chat_id, c.title, a.title, a.kind, a.language, a.file, a.version,
 		a.created_at, a.updated_at FROM artifacts a JOIN chats c ON c.id = a.chat_id
 		WHERE c.deleted_at IS NULL ORDER BY a.updated_at DESC, a.rowid DESC`)
 	if err != nil {
@@ -863,8 +970,12 @@ func (d *DB) LibraryArtifacts() ([]*LibraryArtifact, error) {
 	out := []*LibraryArtifact{}
 	for rows.Next() {
 		var a LibraryArtifact
-		if err := rows.Scan(&a.ID, &a.ChatID, &a.ChatTitle, &a.Title, &a.Kind, &a.Language, &a.Version,
+		var file sql.NullString
+		if err := rows.Scan(&a.ID, &a.ChatID, &a.ChatTitle, &a.Title, &a.Kind, &a.Language, &file, &a.Version,
 			&a.CreatedAt, &a.UpdatedAt); err != nil {
+			return nil, err
+		}
+		if a.File, err = decodeFile(file); err != nil {
 			return nil, err
 		}
 		out = append(out, &a)
@@ -875,7 +986,7 @@ func (d *DB) LibraryArtifacts() ([]*LibraryArtifact, error) {
 // ArtifactVersions lists every version of the artifact, oldest first. It is
 // empty only when there is no such artifact. Never nil, so it encodes as [].
 func (d *DB) ArtifactVersions(id string) ([]*ArtifactVersion, error) {
-	rows, err := d.sql.Query(`SELECT version, title, content, created_at FROM artifact_versions
+	rows, err := d.sql.Query(`SELECT version, title, content, file, created_at FROM artifact_versions
 		WHERE artifact_id = ? ORDER BY version`, id)
 	if err != nil {
 		return nil, err
@@ -884,7 +995,11 @@ func (d *DB) ArtifactVersions(id string) ([]*ArtifactVersion, error) {
 	out := []*ArtifactVersion{}
 	for rows.Next() {
 		var v ArtifactVersion
-		if err := rows.Scan(&v.Version, &v.Title, &v.Content, &v.CreatedAt); err != nil {
+		var file sql.NullString
+		if err := rows.Scan(&v.Version, &v.Title, &v.Content, &file, &v.CreatedAt); err != nil {
+			return nil, err
+		}
+		if v.File, err = decodeFile(file); err != nil {
 			return nil, err
 		}
 		out = append(out, &v)
@@ -893,13 +1008,17 @@ func (d *DB) ArtifactVersions(id string) ([]*ArtifactVersion, error) {
 }
 
 // recordVersions copies the current state of artifacts into their history;
-// the caller appends the WHERE that picks which.
-const recordVersions = `INSERT INTO artifact_versions (artifact_id, version, title, content, created_at)
-	SELECT id, version, title, content, updated_at FROM artifacts`
+// its verb is the version's after_seq, and the caller appends the WHERE that picks which.
+const recordVersions = `INSERT INTO artifact_versions (artifact_id, version, title, content, file, after_seq, created_at)
+	SELECT id, version, title, content, file, %s, updated_at FROM artifacts`
+
+// newestSeq is the newest message of the artifact's chat, as a version's after_seq.
+const newestSeq = "COALESCE((SELECT MAX(seq) FROM messages m WHERE m.chat_id = artifacts.chat_id), 0)"
 
 // writeArtifact runs a statement that creates or changes the artifact and
-// records the resulting version with it. It reports whether a row was written.
-func (d *DB) writeArtifact(id, query string, args ...any) (bool, error) {
+// records the resulting version with it, and the file's bytes when it has
+// any. It reports whether a row was written.
+func (d *DB) writeArtifact(id string, c ArtifactContent, query string, args ...any) (bool, error) {
 	tx, err := d.sql.Begin()
 	if err != nil {
 		return false, err
@@ -912,17 +1031,28 @@ func (d *DB) writeArtifact(id, query string, args ...any) (bool, error) {
 	if n, err := res.RowsAffected(); err != nil || n == 0 {
 		return false, err
 	}
-	if _, err := tx.Exec(recordVersions+" WHERE id = ?", id); err != nil {
+	if _, err := tx.Exec(fmt.Sprintf(recordVersions, newestSeq)+" WHERE id = ?", id); err != nil {
 		return false, err
+	}
+	if c.Data != nil {
+		if _, err := tx.Exec("INSERT INTO artifact_blobs SELECT id, version, ?, ? FROM artifacts WHERE id = ?",
+			c.Data, c.Preview, id); err != nil {
+			return false, err
+		}
 	}
 	return true, tx.Commit()
 }
 
 func (d *DB) CreateArtifact(chatID, title, kind, language, content string) (*Artifact, error) {
+	return d.CreateArtifactWith(chatID, title, ArtifactContent{Kind: kind, Language: language, Content: content})
+}
+
+// CreateArtifactWith makes a text or file artifact.
+func (d *DB) CreateArtifactWith(chatID, title string, c ArtifactContent) (*Artifact, error) {
 	id, ts := newID(), NowMs()
-	_, err := d.writeArtifact(id, `INSERT INTO artifacts (`+artifactCols+`, after_seq) VALUES (?,?,?,?,?,?,1,?,?,
+	_, err := d.writeArtifact(id, c, `INSERT INTO artifacts (`+artifactCols+`, after_seq) VALUES (?,?,?,?,?,?,?,1,?,?,
 		COALESCE((SELECT MAX(seq) FROM messages WHERE chat_id = ?), 0))`,
-		id, chatID, title, kind, language, content, ts, ts, chatID)
+		id, chatID, title, c.Kind, c.Language, c.Content, encodeFile(c.File), ts, ts, chatID)
 	if err != nil {
 		return nil, err
 	}
@@ -932,12 +1062,61 @@ func (d *DB) CreateArtifact(chatID, title, kind, language, content string) (*Art
 // UpdateArtifact replaces the content (and the title, when given) and bumps
 // the version; the versions before it stay in the history. It returns nil, nil when the chat has no such artifact.
 func (d *DB) UpdateArtifact(chatID, id, content string, title *string) (*Artifact, error) {
-	found, err := d.writeArtifact(id, `UPDATE artifacts SET content = ?, title = COALESCE(?, title), version = version + 1,
-		updated_at = ? WHERE id = ? AND chat_id = ?`, content, title, NowMs(), id, chatID)
+	return d.ReviseArtifact(chatID, id, title, ArtifactContent{Content: content})
+}
+
+// ReviseArtifact is UpdateArtifact for a text or a file: the content and the
+// file replace the old ones. The kind stays.
+func (d *DB) ReviseArtifact(chatID, id string, title *string, c ArtifactContent) (*Artifact, error) {
+	found, err := d.writeArtifact(id, c, `UPDATE artifacts SET content = ?, file = ?, title = COALESCE(?, title),
+		version = version + 1, updated_at = ? WHERE id = ? AND chat_id = ?`, c.Content, encodeFile(c.File), title, NowMs(), id, chatID)
 	if err != nil || !found {
 		return nil, err
 	}
 	return d.Artifact(id)
+}
+
+// Blob is a file artifact's file at one version.
+type Blob struct {
+	File          *files.Info
+	Data, Preview []byte
+}
+
+// ArtifactBlob returns the file of the artifact at the version (0 for the
+// current one), or nil, nil when it has no file there.
+func (d *DB) ArtifactBlob(id string, version int) (*Blob, error) {
+	var b Blob
+	var file sql.NullString
+	err := d.sql.QueryRow(`SELECT v.file, b.data, b.preview FROM artifact_blobs b
+		JOIN artifact_versions v ON v.artifact_id = b.artifact_id AND v.version = b.version
+		WHERE b.artifact_id = ? AND b.version = COALESCE(NULLIF(?, 0), (SELECT version FROM artifacts WHERE id = ?))`,
+		id, version, id).Scan(&file, &b.Data, &b.Preview)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	b.File, err = decodeFile(file)
+	return &b, err
+}
+
+// OutputArtifact is the artifact a path in the chat's outputs folder became,
+// or "" when it hasn't become one (or that artifact was deleted).
+func (d *DB) OutputArtifact(chatID, path string) (string, error) {
+	var id string
+	err := d.sql.QueryRow("SELECT artifact_id FROM sandbox_outputs WHERE chat_id = ? AND path = ?", chatID, path).Scan(&id)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return id, err
+}
+
+// SetOutputArtifact records that the path became the artifact.
+func (d *DB) SetOutputArtifact(chatID, path, artifactID string) error {
+	_, err := d.sql.Exec(`INSERT INTO sandbox_outputs (chat_id, path, artifact_id) VALUES (?,?,?)
+		ON CONFLICT(chat_id, path) DO UPDATE SET artifact_id = excluded.artifact_id`, chatID, path, artifactID)
+	return err
 }
 
 // DeleteArtifact reports whether the artifact existed.

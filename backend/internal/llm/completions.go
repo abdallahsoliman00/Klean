@@ -27,6 +27,9 @@ func buildMessages(instructions string, turns []prompt.Turn) []openai.ChatComple
 				ToolCalls: []openai.ChatCompletionMessageToolCallUnionParam{{OfFunction: &call}},
 			}
 			msgs = append(msgs, openai.ChatCompletionMessageParamUnion{OfAssistant: &asked}, openai.ToolMessage(c.Output, c.ID))
+			if len(c.Images) > 0 {
+				msgs = append(msgs, openai.UserMessage(imageParts(callImages(c))))
+			}
 		case t.Role == "assistant":
 			msgs = append(msgs, openai.AssistantMessage(t.Content))
 		case len(t.Images) == 0:

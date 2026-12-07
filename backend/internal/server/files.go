@@ -19,13 +19,7 @@ func parseFiles(in []store.File) ([]store.File, error) {
 	}
 	out := make([]store.File, 0, len(in))
 	for i, f := range in {
-		name := cleanTitle(filepath.Base(strings.ReplaceAll(f.Name, `\`, "/")))
-		if r := []rune(name); len(r) > config.FileNameMaxChars {
-			name = string(r[:config.FileNameMaxChars])
-		}
-		if name == "" || name == "." || name == "/" {
-			name = fmt.Sprintf("file-%d.txt", i+1)
-		}
+		name := cleanFileName(f.Name, fmt.Sprintf("file-%d.txt", i+1))
 		if len(f.Text) > config.MaxFileBytes {
 			return nil, errorf(http.StatusUnprocessableEntity, "%s is too large: a file may be at most %d KB.", name, config.MaxFileBytes>>10)
 		}
@@ -35,6 +29,19 @@ func parseFiles(in []store.File) ([]store.File, error) {
 		out = append(out, store.File{Name: name, Text: f.Text})
 	}
 	return out, nil
+}
+
+// cleanFileName cuts a file name the browser sent to its base name, on one
+// line and not too long; fallback stands in for a name with nothing left.
+func cleanFileName(name, fallback string) string {
+	name = cleanTitle(filepath.Base(strings.ReplaceAll(name, `\`, "/")))
+	if r := []rune(name); len(r) > config.FileNameMaxChars {
+		name = string(r[:config.FileNameMaxChars])
+	}
+	if name == "" || name == "." || name == "/" {
+		return fallback
+	}
+	return name
 }
 
 // withFiles is a user message as the model reads it: each attached file in a
@@ -49,4 +56,20 @@ func withFiles(content string, files []store.File) string {
 	}
 	b.WriteString(content)
 	return b.String()
+}
+
+// withUploads adds a line for each document the user uploaded for the
+// sandbox: the model finds it there, and its content isn't in the prompt.
+func withUploads(content string, uploads []store.Upload) string {
+	if len(uploads) == 0 {
+		return content
+	}
+	var b strings.Builder
+	for _, u := range uploads {
+		fmt.Fprintf(&b, "[Uploaded file: %s/%s]\n", config.UploadsDir, u.SandboxName)
+	}
+	if content != "" {
+		b.WriteString("\n" + content)
+	}
+	return strings.TrimRight(b.String(), "\n")
 }
