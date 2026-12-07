@@ -2,7 +2,6 @@
 # macOS (and the .zip its updater downloads) and an AppImage on Linux.
 appId: io.github.abdallahsoliman00.klean
 productName: Klean
-artifactName: ${productName}_${version}_${arch}.${ext}
 directories:
   output: dist
   buildResources: icons
@@ -15,6 +14,8 @@ files:
 publish:
   provider: generic
   url: https://github.com/abdallahsoliman00/Klean/releases/latest/download
+# Every file is named klean_desktop_<version>_<platform>_<arch>.<ext>, next to
+# the single executable's klean_web_... archives (release.yml).
 # The Go server, built by scripts/build-desktop into binaries/, ships in the
 # app's resources as klean-server (sidecar.ts).
 win:
@@ -27,9 +28,10 @@ nsis:
   # installs for the current user alone, no admin needed
   oneClick: true
   perMachine: false
-  artifactName: ${productName}_${version}_${arch}-setup.${ext}
+  artifactName: klean_desktop_${version}_windows_${arch}.${ext}
 mac:
   target: [dmg, zip]
+  artifactName: klean_desktop_${version}_macos_${arch}.${ext}
   extraResources: &server
     - from: binaries/klean-server-${arch}
       to: klean-server
@@ -39,6 +41,7 @@ mac:
   identity: "-"
 linux:
   target: AppImage
+  artifactName: klean_desktop_${version}_linux_${arch}.${ext}
   extraResources: *server
   icon: icons/icon.png
   category: Utility

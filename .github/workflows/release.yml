@@ -5,11 +5,13 @@ name: release
 #
 #   git tag v1.0.0 && git push origin v1.0.0
 #
-# Two ways to run Klean are published side by side:
-#   - klean_<version>_<os>_<arch>: the single executable. It runs in a terminal
-#     window and opens Klean in a browser tab; the frontend is embedded, so each
-#     archive holds one self-contained executable plus the README.
-#   - Klean_<version>_...: the desktop app (desktop/), Klean in its own window.
+# Two ways to run Klean are published side by side, every file named
+# klean_<desktop|web>_<version>_<platform>_<arch>.<ext>:
+#   - klean_web_...: the single executable. It runs in a terminal window and
+#     opens Klean in a browser tab; the frontend is embedded, so each archive
+#     holds one self-contained executable plus the README. The name must match
+#     update.AssetName, which the executable uses to update itself.
+#   - klean_desktop_...: the desktop app (desktop/), Klean in its own window.
 #     One file to download: a setup .exe on Windows, a .dmg on macOS and an
 #     AppImage on Linux. It updates itself from the latest*.yml files
 #     electron-builder writes, which carry each file's SHA-512 checksum.
@@ -97,12 +99,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { goos: linux,   goarch: amd64, ext: "",     format: tar.gz }
-          - { goos: linux,   goarch: arm64, ext: "",     format: tar.gz }
-          - { goos: darwin,  goarch: amd64, ext: "",     format: tar.gz }
-          - { goos: darwin,  goarch: arm64, ext: "",     format: tar.gz }
-          - { goos: windows, goarch: amd64, ext: ".exe", format: zip }
-          - { goos: windows, goarch: arm64, ext: ".exe", format: zip }
+          # platform and arch name the archive, as the desktop app's files are named
+          - { goos: linux,   goarch: amd64, platform: linux,   arch: x64,   ext: "",     format: tar.gz }
+          - { goos: linux,   goarch: arm64, platform: linux,   arch: arm64, ext: "",     format: tar.gz }
+          - { goos: darwin,  goarch: amd64, platform: macos,   arch: x64,   ext: "",     format: tar.gz }
+          - { goos: darwin,  goarch: arm64, platform: macos,   arch: arm64, ext: "",     format: tar.gz }
+          - { goos: windows, goarch: amd64, platform: windows, arch: x64,   ext: ".exe", format: zip }
+          - { goos: windows, goarch: arm64, platform: windows, arch: arm64, ext: ".exe", format: zip }
     steps:
       - uses: actions/checkout@v4
 
@@ -132,12 +135,14 @@ jobs:
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
           EXT: ${{ matrix.ext }}
           FORMAT: ${{ matrix.format }}
         run: |
           set -euo pipefail
           version="${VERSION#v}"
-          name="klean_${version}_${GOOS}_${GOARCH}"
+          name="klean_web_${version}_${PLATFORM}_${ARCH}"
           archive="dist/${name}.${FORMAT}"
 
           # Stage the layout we ship: <name>/klean[.exe] + README.md
@@ -163,7 +168,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: klean_${{ matrix.goos }}_${{ matrix.goarch }}
+          name: klean_web_${{ matrix.platform }}_${{ matrix.arch }}
           path: |
             dist/*.${{ matrix.format }}
             dist/*.${{ matrix.format }}.sha256
@@ -224,7 +229,7 @@ jobs:
           set -euo pipefail
           mkdir -p out
           shopt -s nullglob
-          cp desktop/dist/Klean_*.{AppImage,exe,dmg,zip,blockmap} desktop/dist/latest*.yml out/
+          cp desktop/dist/klean_desktop_*.{AppImage,exe,dmg,zip,blockmap} desktop/dist/latest*.yml out/
           ls -lh out
 
       - uses: actions/upload-artifact@v4
@@ -250,7 +255,7 @@ jobs:
           cd artifacts
           ls -1
           # The desktop app's files have no .sha256 of their own yet.
-          for f in Klean_*; do
+          for f in klean_desktop_*; do
             case "$f" in *.blockmap) ;; *) sha256sum "$f" > "$f.sha256" ;; esac
           done
           # One combined file next to the per-archive .sha256 files.
@@ -268,7 +273,7 @@ jobs:
           title="Klean ${tag}"
           shopt -s nullglob
           files=(artifacts/*.tar.gz artifacts/*.zip artifacts/checksums.txt
-                 artifacts/*.AppImage artifacts/*-setup.exe artifacts/*.dmg
+                 artifacts/*.AppImage artifacts/*.exe artifacts/*.dmg
                  artifacts/*.blockmap artifacts/latest*.yml)
 
           if gh release view "$tag" >/dev/null 2>&1; then

@@ -31,11 +31,14 @@ One file, no runtime to install, no container to orchestrate. LibreChat and Open
 Klean comes two ways on the [Releases](https://github.com/abdallahsoliman00/Klean/releases) page. Both keep your chats in
 the same place, so you can switch between them.
 
-- **The desktop app** (`Klean_…`): Klean in its own window, with no terminal and no browser tab. Closing the window
-  stops Klean, and it updates itself. Download one file and open it: `Klean_…_x64-setup.exe` on Windows (it installs for
-  you alone, no admin needed), `Klean_…_arm64.dmg` (Apple Silicon) or `Klean_…_x64.dmg` (Intel) on macOS, and
-  `Klean_…_x86_64.AppImage` on Linux (make it executable first).
-- **The single executable** (`klean_…`): one file, nothing to install. It opens a small terminal window and shows Klean
+Every file is named `klean_<desktop|web>_<version>_<platform>_<arch>`.
+
+- **The desktop app** (`klean_desktop_…`): Klean in its own window, with no terminal and no browser tab. Closing the
+  window stops Klean, and it updates itself. Download one file and open it: `klean_desktop_…_windows_x64.exe` on Windows
+  (it installs for you alone, no admin needed), `klean_desktop_…_macos_arm64.dmg` (Apple Silicon) or
+  `klean_desktop_…_macos_x64.dmg` (Intel) on macOS, and `klean_desktop_…_linux_x86_64.AppImage` on Linux (make it
+  executable first). The `.zip`, `.blockmap` and `latest*.yml` files are for the app's updates.
+- **The single executable** (`klean_web_…`): one file, nothing to install. It opens a small terminal window and shows Klean
   in your browser at **http://localhost:8787**; closing that window stops Klean. It's recommended to move the window to
   a separate desktop so that you don't close it by accident, or to run Klean from a terminal multiplexer instead (tmux
   on macOS and Linux, psmux on Windows).

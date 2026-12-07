@@ -63,9 +63,9 @@ func TestExtractAndVerify(t *testing.T) {
 		asset := AssetName("v1.2.3", goos, "amd64")
 		var archive []byte
 		if goos == "windows" {
-			archive = zipped(t, "klean_1.2.3_windows_amd64/klean.exe", bin)
+			archive = zipped(t, "klean_web_1.2.3_windows_x64/klean.exe", bin)
 		} else {
-			archive = targz(t, "klean_1.2.3_linux_amd64/klean", bin)
+			archive = targz(t, "klean_web_1.2.3_linux_x64/klean", bin)
 		}
 		got, err := Extract(archive, asset)
 		if err != nil || !bytes.Equal(got, bin) {
@@ -85,6 +85,18 @@ func TestExtractAndVerify(t *testing.T) {
 	}
 	if _, err := Extract(targz(t, "elsewhere/klean", bin), AssetName("1.2.3", "linux", "amd64")); err == nil {
 		t.Error("found a binary at the wrong path")
+	}
+}
+
+func TestAssetName(t *testing.T) {
+	for _, c := range []struct{ goos, goarch, want string }{
+		{"windows", "amd64", "klean_web_1.2.3_windows_x64.zip"},
+		{"darwin", "arm64", "klean_web_1.2.3_macos_arm64.tar.gz"},
+		{"linux", "amd64", "klean_web_1.2.3_linux_x64.tar.gz"},
+	} {
+		if got := AssetName("v1.2.3", c.goos, c.goarch); got != c.want {
+			t.Errorf("AssetName(%s, %s) = %s, want %s", c.goos, c.goarch, got, c.want)
+		}
 	}
 }
 

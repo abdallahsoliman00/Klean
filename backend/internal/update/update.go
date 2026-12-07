@@ -62,13 +62,21 @@ func parse(v string) ([3]int, bool) {
 	return out, true
 }
 
-// AssetName is the archive name release.yml gives a target, without the "v".
+// AssetName is the archive name release.yml gives a target, without the "v":
+// klean_web_<version>_<platform>_<arch>, named like the desktop app's files.
 func AssetName(version, goos, goarch string) string {
 	ext := "tar.gz"
 	if goos == "windows" {
 		ext = "zip"
 	}
-	return fmt.Sprintf("klean_%s_%s_%s.%s", strings.TrimPrefix(version, "v"), goos, goarch, ext)
+	platform, arch := goos, goarch
+	if goos == "darwin" {
+		platform = "macos"
+	}
+	if goarch == "amd64" {
+		arch = "x64"
+	}
+	return fmt.Sprintf("klean_web_%s_%s_%s.%s", strings.TrimPrefix(version, "v"), platform, arch, ext)
 }
 
 // binaryPath is where the executable sits inside an archive.
