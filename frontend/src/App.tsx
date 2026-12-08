@@ -13,6 +13,7 @@ import { SettingsModal } from './components/Settings/SettingsModal';
 import { Sidebar } from './components/Sidebar/Sidebar';
 import { ChatView } from './components/Thread/ChatView';
 import { useChatRoute } from './hooks/useChatRoute';
+import { useDesktopDownloads } from './hooks/useDesktopDownloads';
 import { useDocumentListeners } from './hooks/useDocumentListeners';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useRunningChats } from './hooks/useRunningChats';
@@ -32,6 +33,7 @@ export function App() {
   useGlobalShortcuts(artifactPane);
   useChatRoute();
   useRunningChats();
+  useDesktopDownloads();
   useEffect(() => {
     void useStore.getState().loadPreferences();
     useStore.getState().boot();

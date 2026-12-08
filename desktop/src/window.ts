@@ -2,7 +2,7 @@
 // (a release page, a source in a chat) opens in the default browser.
 
 import { join } from 'node:path';
-import { app, BrowserWindow, type BrowserWindowConstructorOptions, session, shell, type WebContents } from 'electron';
+import { app, BrowserWindow, type BrowserWindowConstructorOptions, shell, type WebContents } from 'electron';
 import * as config from './config';
 
 let main: BrowserWindow | null = null;
@@ -39,13 +39,6 @@ export function showError(window: BrowserWindow, message: string): void {
 function putError(window: BrowserWindow): void {
   if (startError === null || window.isDestroyed()) return;
   void window.webContents.executeJavaScript(`showError(${JSON.stringify(startError)})`).catch(() => {});
-}
-
-/** A report or file saved from Klean goes to the Downloads folder, under the name the page gave it. */
-export function saveDownloadsToFolder(): void {
-  session.defaultSession.on('will-download', (_, item) => {
-    item.setSavePath(join(app.getPath('downloads'), item.getFilename()));
-  });
 }
 
 /** The look of every Klean window, and what its pages may reach of the app (preload.ts). */

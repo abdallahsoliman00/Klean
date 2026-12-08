@@ -38,8 +38,14 @@ export const LOADING_PAGE = 'loading/index.html';
 export const WINDOW_ICON = 'icons/icon.png';
 
 /** The commands Klean's pages may call (frontend/src/api/desktop.ts), and nothing else. */
-export const COMMANDS = ['check_update', 'install_update', 'restart_app'] as const;
+export const COMMANDS = ['check_update', 'install_update', 'restart_app', 'show_download'] as const;
 export type Command = (typeof COMMANDS)[number];
+
+/** Where the page hears that a download has ended (preload.ts names it too: a sandboxed preload can't import this file). */
+export const DOWNLOAD_CHANNEL = 'download_end';
+/** BrowserWindow.setProgressBar's values for no bar and for a bar of unknown length. */
+export const PROGRESS_NONE = -1;
+export const PROGRESS_UNKNOWN = 2;
 
 /** Links the app hands to the default browser. */
 export const EXTERNAL_PROTOCOLS = ['http:', 'https:', 'mailto:'];

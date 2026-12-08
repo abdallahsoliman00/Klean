@@ -1,5 +1,6 @@
 /* The artifact panel: which artifact it shows, and keeping the open chat's artifacts in step. */
 import { api } from '../api';
+import { inDesktopApp } from '../api/desktop';
 import { ApiError } from '../api/errors';
 import { ART_FOCUS_MS, STATUS_NOT_FOUND } from '../config';
 import { artifactFilename, artifactsCreatedBy, artifactsTouchedBy } from '../lib/artifacts';
@@ -178,7 +179,8 @@ export const createArtifactsSlice: Slice<ArtifactsSlice> = (set, get) => {
         // the backend renders the latest version only; an older one is made in the browser
         const latest = findArtifact(get().chat?.artifacts, a.id)?.version === a.version;
         await downloadReportPdf(a, name, latest ? api.artifacts.pdf : undefined);
-        get().toast(`Downloaded ${name}`);
+        // the desktop app says so itself once the file is saved (useDesktopDownloads)
+        if (!inDesktopApp) get().toast(`Downloaded ${name}`);
       } catch {
         get().toast('The PDF couldn’t be made. Press Download PDF to try again, or ask for a shorter report.');
       } finally {

@@ -3,14 +3,16 @@
 
 import { app, ipcMain, Menu } from 'electron';
 import { type Command, COMMANDS } from './config';
+import { showDownload, trackDownloads } from './downloads';
 import { freePort, origin, Sidecar } from './sidecar';
 import { checkUpdate, installUpdate, restartApp } from './update';
 import * as window from './window';
 
-const handlers: Record<Command, () => unknown> = {
+const handlers: Record<Command, (arg: unknown) => unknown> = {
   check_update: checkUpdate,
   install_update: installUpdate,
   restart_app: restartApp,
+  show_download: showDownload,
 };
 
 let server: Sidecar | null = null;
@@ -28,15 +30,15 @@ if (!app.requestSingleInstanceLock()) {
 async function start(): Promise<void> {
   // macOS keeps its menu, for copy and paste; elsewhere the window has none
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
-  window.saveDownloadsToFolder();
+  trackDownloads();
   const port = await freePort();
   const serverOrigin = origin(port);
   for (const command of COMMANDS) {
-    ipcMain.handle(command, async (event) => {
+    ipcMain.handle(command, async (event, arg: unknown) => {
       // only the server's pages may call the app's commands
       if (!window.isServerPage(event.senderFrame?.url ?? '', serverOrigin)) return { error: 'Not allowed.' };
       try {
-        return { value: await handlers[command]() };
+        return { value: await handlers[command](arg) };
       } catch (e) {
         return { error: e instanceof Error ? e.message : String(e) };
       }
