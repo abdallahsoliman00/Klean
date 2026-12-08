@@ -60,6 +60,8 @@ function options(): BrowserWindowConstructorOptions {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      // Chromium's own PDF viewer, which shows the PDFs agents make (FileView.tsx)
+      plugins: true,
     },
   };
 }
