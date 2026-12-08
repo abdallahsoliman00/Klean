@@ -7,7 +7,7 @@
 .prose ul,.prose ol{padding-left:1.3em;margin:0 0 .9em}
 .prose li{margin:.25em 0}
 .prose li::marker{color:var(--faint)}
-.prose a{color:var(--accent);text-underline-offset:3px}
+.prose a,.prose .file-link{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .prose blockquote{margin:0 0 .9em;padding-left:14px;border-left:3px solid var(--line);color:var(--muted)}
 .prose strong{font-weight:600}
 .prose :not(pre)>code{font-family:var(--mono);font-size:.8em;background:var(--code-bg);padding:.15em .4em;border-radius:5px}

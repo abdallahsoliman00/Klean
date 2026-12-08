@@ -249,7 +249,8 @@ var guidance = map[string]string{
 		"When your answer relies on web results, cite the URLs you used.",
 	GroupSandbox: "Use run_command to compute, test code, process files and make documents instead of guessing " +
 		"results. Files the user should get go in " + config.OutputsDir + "/, where each becomes an artifact; " +
-		"don't also paste their content into your reply. The machine is emulated and slow: keep commands short and " +
+		"don't also paste their content into your reply. To point to one, link its path, e.g. " +
+		"[the report](" + config.OutputsDir + "/report.docx): the link opens it. The machine is emulated and slow: keep commands short and " +
 		"avoid needless installs.",
 }
 

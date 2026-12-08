@@ -23,13 +23,24 @@ export function useDocumentListeners() {
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
     };
+    // a link to a file the model made (lib/markdown) opens its artifact
+    const onFileLink = (e: MouseEvent) => {
+      const b = (e.target as Element).closest<HTMLElement>('.prose [data-output-file]');
+      if (!b) return;
+      const s = getStore();
+      const a = s.chat?.artifacts.find((x) => x.file?.name === b.dataset.outputFile);
+      if (a) s.openArtifact(a.id, b);
+      else s.toast("That file isn't in this chat.");
+    };
     const onRejection = (e: PromiseRejectionEvent) => getStore().toast(e.reason?.message || 'Something went wrong.');
     document.addEventListener('click', onCopyCode);
     document.addEventListener('click', onLink, true);
+    document.addEventListener('click', onFileLink);
     window.addEventListener('unhandledrejection', onRejection);
     return () => {
       document.removeEventListener('click', onCopyCode);
       document.removeEventListener('click', onLink, true);
+      document.removeEventListener('click', onFileLink);
       window.removeEventListener('unhandledrejection', onRejection);
     };
   }, []);
