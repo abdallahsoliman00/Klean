@@ -59,13 +59,21 @@ function useBlobSrc<T extends HTMLImageElement | HTMLIFrameElement>(blob: Blob, 
   return el;
 }
 
+// React's types don't know this attribute yet
+declare module 'react' {
+  interface IframeHTMLAttributes<T> {
+    credentialless?: boolean;
+  }
+}
+
 /** The browser's own PDF viewer. Its frame can't be sandboxed (Chrome's viewer refuses to run there); that is safe
-    because it holds nothing but this PDF's blob. */
+    because it holds nothing but this PDF's blob. It is credentialless: in the cross-origin isolated UI
+    (backend isolate()) the viewer shows a blank frame otherwise. */
 function PdfFrame({ blob, title }: { blob: Blob; title: string }) {
   const pdf = useMemo(() => new Blob([blob], { type: PDF_TYPE }), [blob]);
   const frame = useBlobSrc<HTMLIFrameElement>(pdf, PDF_VIEWER_HASH);
   // oxlint-disable-next-line react/iframe-missing-sandbox -- see above
-  return <iframe className="art-pdf" ref={frame} title={title} />;
+  return <iframe className="art-pdf" ref={frame} title={title} credentialless />;
 }
 
 function ImageView({ blob, artifact: a }: { blob: Blob; artifact: Artifact }) {
