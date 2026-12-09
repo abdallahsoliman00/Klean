@@ -5,8 +5,9 @@
 #   ./scripts/build-desktop.sh --dir           a quicker, unpacked build (extra arguments go to `electron-builder`)
 #   ./scripts/build-desktop.sh --sidecar-only  only the Go server the app runs, for `npm start` in desktop/
 #
-# KLEAN_ARCH builds for other architectures (x64 or arm64, or both: "x64 arm64"), and
-# KLEAN_VERSION stamps the app and the Go server with a version; the release workflow sets both.
+# KLEAN_PLATFORM builds for another platform (linux, mac or win), KLEAN_ARCH for other
+# architectures (x64 or arm64, or both: "x64 arm64"), and KLEAN_VERSION stamps the app and
+# the Go server with a version; the release workflow sets both.
 # Needs Go 1.26+ and Node.js 24+.
 set -eu
 cd "$(dirname "$0")/.."
@@ -23,12 +24,13 @@ command -v go >/dev/null 2>&1 || die "Go isn't installed. Get Go 1.26 or newer f
 command -v npm >/dev/null 2>&1 || die "Node.js isn't installed. Get Node.js 24 or newer from https://nodejs.org/"
 
 archs=${KLEAN_ARCH:-$(node -p process.arch)}
+platform=${KLEAN_PLATFORM:-$(node -p process.platform)}
 ext=
-case "$(node -p process.platform)" in
-  darwin) goos=darwin ;;
-  win32) goos=windows; ext=.exe ;;
-  linux) goos=linux ;;
-  *) die "Unsupported platform $(node -p process.platform)" ;;
+case "$platform" in
+  darwin | mac | macos) goos=darwin; target=--mac ;;
+  win32 | win | windows) goos=windows; target=--win; ext=.exe ;;
+  linux) goos=linux; target=--linux ;;
+  *) die "Unsupported platform $platform (use linux, mac or win)" ;;
 esac
 
 # The Go server embeds frontend/dist.
@@ -53,6 +55,7 @@ for arch in $archs; do
   set -- "--$arch" "$@"
 done
 [ "$sidecar_only" = 1 ] && exit 0
+set -- "$target" "$@"
 
 [ -d desktop/node_modules ] || (cd desktop && npm ci)
 if [ -n "${KLEAN_VERSION:-}" ]; then
