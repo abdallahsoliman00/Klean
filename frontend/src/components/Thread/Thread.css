@@ -1,6 +1,6 @@
 /* Thread: messages, bubbles, edit box, live reply states, message tools */
 .thread-wrap{flex:1;overflow-y:auto;scroll-behavior:auto;position:relative}
-.thread{max-width:760px;margin:0 auto;padding:12px 28px 180px;transition:opacity .15s,transform .15s var(--glide)}
+.thread{max-width:760px;margin:0 auto;padding:12px 28px 180px;transition:opacity .1s,transform .1s var(--ease)}
 .thread.switching{opacity:0;transform:translateY(4px)}
 
 .msg{margin:0 0 28px}
