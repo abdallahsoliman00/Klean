@@ -30,5 +30,8 @@ export function modelExists(s: Pick<Store, 'providers' | 'models' | 'modelErrors
   return !list || !!s.modelErrors[providerId] || list.some((m) => m.id === model);
 }
 
+/** The chat whose row is marked in the sidebar: the one just picked while it loads, else the open one. */
+export const selectedChatId = (s: Pick<Store, 'chat' | 'pendingChatId'>) => s.pendingChatId ?? s.chat?.id;
+
 /** Nothing in the chat yet, and no reply being written: the welcome shows, with the composer in the middle. */
 export const emptyChat = (s: Pick<Store, 'chat' | 'live'>) => !s.chat?.messages.length && !s.live;

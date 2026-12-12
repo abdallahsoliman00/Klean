@@ -6,5 +6,5 @@ import { ToolCall } from './ToolCall';
 export function PartView({ part, streaming, caret }: { part: Part; streaming?: boolean; caret?: boolean }) {
   if (part.type === 'tool') return <ToolCall part={part} />;
   if (!streaming && !part.text.trim()) return null;
-  return <Prose text={part.text} caret={caret} />;
+  return <Prose text={part.text} caret={caret} streaming={streaming} />;
 }
