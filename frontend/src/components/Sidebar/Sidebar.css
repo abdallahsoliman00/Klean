@@ -22,7 +22,8 @@
 .search input:hover{background:var(--line-soft)}
 .search input:focus{background:var(--raised);border-color:var(--line)}
 .search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--faint)}
-.chat-list{flex:1;overflow-y:auto;margin:0 -4px;padding:0 4px;scrollbar-width:thin;--ind-ms:.42s}
+.chat-list{flex:1;overflow-y:auto;margin:0 -4px;padding:0 4px;scrollbar-width:thin;--ind-ms:.22s}
+.chat-list::before{transition-timing-function:var(--ease)!important}
 /* the open chat's highlight, which slides from row to row */
 .chat-list::before{border-radius:9px;background:var(--raised);box-shadow:0 0 0 1px var(--line)}
 .group-label{font-size:12px;color:var(--faint);padding:14px 10px 4px;font-weight:500}
@@ -40,6 +41,10 @@
 .chat-item .star.pop svg{animation:star-pop .36s var(--ease)}
 @keyframes star-pop{40%{transform:scale(1.35)}}
 .chat-item input{flex:1;margin:3px;padding:5px 7px;border:1px solid var(--accent);border-radius:7px;background:var(--raised);outline:none}
+.fav-more{display:flex;align-items:center;gap:6px;width:100%;padding:6px 10px;border-radius:9px;color:var(--faint);font-size:12.5px;transition:background .12s,color .12s}
+.fav-more:hover{background:var(--line-soft);color:var(--ink)}
+.fav-more svg{transition:transform .22s var(--ease)}
+.fav-more[aria-expanded="true"] svg{transform:rotate(180deg)}
 .empty-list{padding:20px 10px;color:var(--faint);font-size:13px}
 .sidebar-foot{display:flex;gap:4px;padding-top:8px;border-top:1px solid var(--line)}
 .foot-btn{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;color:var(--muted);flex:1}

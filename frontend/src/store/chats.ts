@@ -21,6 +21,8 @@ export interface ChatsSlice {
   composerText: string;
   /** The thread is fading out before another chat paints. */
   switching: boolean;
+  /** The chat the user just picked, while it loads: its row is marked at once. '' while a new chat is on its way. */
+  pendingChatId: string | null;
   /** Bumped whenever the thread is redrawn from scratch; the thread then scrolls to the bottom. */
   threadVersion: number;
 
@@ -83,6 +85,7 @@ export const createChatsSlice: Slice<ChatsSlice> = (set, get) => {
     chatDefaults: null,
     composerText: '',
     switching: false,
+    pendingChatId: null,
     threadVersion: 0,
 
     async boot() {
@@ -111,24 +114,31 @@ export const createChatsSlice: Slice<ChatsSlice> = (set, get) => {
     async openChat(id) {
       get().closeMobile();
       const turn = ++openTurn;
-      if (get().chat?.id === id) return;
-      get().detach(); // a reply being written carries on at the backend
-      const chat = withArtifacts(await api.chats.get(id));
-      if (turn !== openTurn) return;
-      get().resetArtifacts();
-      if (chat) set({ sel: { providerId: chat.providerId, model: chat.model } });
-      await showChat(chat);
-      if (chat?.running && turn === openTurn) void get().attach(id);
+      if (get().chat?.id === id) return set({ pendingChatId: null });
+      set({ pendingChatId: id });
+      try {
+        get().detach(); // a reply being written carries on at the backend
+        const chat = withArtifacts(await api.chats.get(id));
+        if (turn !== openTurn) return;
+        get().resetArtifacts();
+        if (chat) set({ sel: { providerId: chat.providerId, model: chat.model } });
+        await showChat(chat);
+        if (chat?.running && turn === openTurn) void get().attach(id);
+      } finally {
+        if (turn === openTurn) set({ pendingChatId: null });
+      }
     },
 
     async newChat() {
-      openTurn++;
+      const turn = ++openTurn;
+      set({ pendingChatId: '' });
       get().detach();
       get().resetArtifacts();
       get().closeMobile();
       focusComposer();
       startDraft();
       await showChat(null);
+      if (turn === openTurn) set({ pendingChatId: null });
     },
 
     async renameChat(id, title) {
