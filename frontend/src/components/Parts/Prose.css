@@ -24,5 +24,8 @@
 .hljs-number,.hljs-symbol{color:var(--t-num)}
 .hljs-comment,.hljs-quote{color:var(--t-com);font-style:italic}
 .hljs-title,.hljs-function .hljs-title,.hljs-title.function_{color:var(--t-fn)}
-.caret{display:inline-block;width:.5em;height:1.05em;vertical-align:-.15em;margin-left:2px;border-radius:2px;background:var(--caret);animation:blink 1s steps(2) infinite}
-@keyframes blink{50%{opacity:.25}}
+.caret{display:inline-block;width:.5em;height:1.05em;vertical-align:-.15em;margin-left:2px;border-radius:2px;background:var(--caret)}
+/* a word that has just streamed in (lib/streamWords.ts; the length is STREAM_WORD_MS): from a slight blur, and in code a plain fade */
+.prose .w{animation:word .55s var(--glide) both}
+.prose pre .w{animation-name:fade-in}
+@keyframes word{from{opacity:0;filter:blur(3px)}}

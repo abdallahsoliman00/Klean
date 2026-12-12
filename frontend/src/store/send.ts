@@ -129,7 +129,6 @@ export const createSendSlice: Slice<SendSlice> = (set, get) => {
           chats: s.chats
             .map((c) => (c.id === chatId ? { ...c, title: title || c.title, updatedAt: Date.now() } : c))
             .toSorted((a, b) => b.updatedAt - a.updatedAt),
-          freshChatId: title ? chatId : s.freshChatId,
         }));
       },
       /** It failed part-way: what arrived stays on screen, with the error and Retry. */

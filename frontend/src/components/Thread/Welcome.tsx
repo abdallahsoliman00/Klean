@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useFlyAway } from '../../hooks/useFlyAway';
+import { useLiftAway } from '../../hooks/useLiftAway';
 import { useStore } from '../../store';
 
 /** The empty chat: a nudge to add a provider, or a greeting. */
@@ -8,7 +8,7 @@ export function Welcome() {
   const sel = useStore((s) => s.sel);
   const openSettings = useStore((s) => s.openSettings);
   const greeting = useRef<HTMLDivElement>(null);
-  useFlyAway(greeting);
+  useLiftAway(greeting);
 
   if (!providers.length) {
     return (

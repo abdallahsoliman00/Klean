@@ -1,5 +1,5 @@
 /* Empty state */
-/* centred over the composer; the rules don't depend on the empty chat, so they hold for the copy that flies away */
+/* centred over the composer; the rules don't depend on the empty chat, so they hold for the copy that lifts away */
 .welcome{max-width:640px;margin:0 auto;padding:0 16px;text-align:center;text-wrap:balance}
 .welcome h1{font-family:var(--prose);font-weight:400;font-size:34px;letter-spacing:-.015em;line-height:1.2;margin:0 0 8px}
 .welcome p{color:var(--muted);margin:0;font-size:15px;line-height:1.5}

@@ -5,6 +5,7 @@ import {
   CODE_SCHEMES, DARK_QUERY, DEFAULT_CODE_SCHEME, DEFAULT_SCHEME, DEFAULT_THEME, FONT_ROLES, FONT_STACKS, SCHEMES, STORAGE_KEYS, THEME_PREFS,
   type CodeSchemeId, type FontChoices, type FontId, type SchemeId, type ThemePref,
 } from '../config';
+import { motionOk } from './motion';
 import { readJson, readString } from './storage';
 import logo from '../assets/logo.svg?raw';
 
@@ -55,4 +56,10 @@ export function applyTheme(pref: ThemePref, scheme: SchemeId) {
   const meta = document.getElementById('themeColor') as HTMLMetaElement | null;
   if (icon) icon.href = 'data:image/svg+xml,' + encodeURIComponent(logo.replace('#436663', accent).replace('#dbece9', accentInk));
   if (meta) meta.content = bg;
+}
+
+/** applyTheme, with the whole page cross-fading from the old look to the new one where the browser can. */
+export function crossFadeTheme(pref: ThemePref, scheme: SchemeId) {
+  if (!document.startViewTransition || !motionOk()) return applyTheme(pref, scheme);
+  document.startViewTransition(() => applyTheme(pref, scheme));
 }
