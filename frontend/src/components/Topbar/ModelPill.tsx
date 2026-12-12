@@ -1,4 +1,5 @@
 import { CaretDownIcon } from '../common/icons';
+import { SwapText } from '../common/SwapText';
 import { useStore } from '../../store';
 
 /** The current provider and model; opens the model palette. The dot turns red when the provider is unreachable. */
@@ -11,7 +12,9 @@ export function ModelPill() {
     <button className="model-pill" title="Switch model (Ctrl+K)" onClick={openPalette}>
       <span className={'dot' + (failing ? ' off' : '')} />
       <span className="prov">{provider ? provider.name + ' /' : ''}</span>
-      <span className="name">{model || 'Choose a model'}</span>
+      <span className="name">
+        <SwapText text={model || 'Choose a model'} />
+      </span>
       <CaretDownIcon />
     </button>
   );

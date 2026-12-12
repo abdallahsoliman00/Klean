@@ -183,12 +183,14 @@ export const CONTEXT_RING_LENGTH = 43.98;
 
 /* ---------- timings (ms) ---------- */
 
-export const THREAD_FADE_MS = 120; // fade-out before a different chat paints
-/** The composer's move from the middle of a new chat to the bottom on the first message: it swells and lifts, then
-    settles. `at` is the share of the time spent swelling; `grow` scales the box at the top of the swell. */
-export const COMPOSER_GLIDE = { ms: 780, at: 0.28, grow: { width: 1.04, height: 1.08 }, lift: 16, swell: 'cubic-bezier(.35,0,.25,1)', settle: 'cubic-bezier(.55,0,.15,1)' } as const;
-/** The welcome's exit on that same move: it draws back this many pixels, then leaves to the right. */
-export const WELCOME_FLIGHT = { ms: 550, drawBack: 28, away: 'cubic-bezier(.55,0,.85,.4)' } as const;
+export const THREAD_FADE_MS = 150; // fade-out before a different chat paints
+/** The composer's move from the middle of a new chat to its dock on the first message. */
+export const COMPOSER_GLIDE_MS = 620;
+/** The welcome's exit on that same move: it rises this many pixels as it fades. */
+export const WELCOME_LIFT = { ms: 360, rise: 24 } as const;
+export const STREAM_WORD_MS = 550; // a streamed word's fade-in; matches .prose .w in Prose.css
+export const AUTOSIZE_MS = 220; // a text box growing or shrinking with its text
+export const REORDER_GLIDE_MS = 480; // a chat gliding into or out of Favourites
 export const COPY_FEEDBACK_MS = 1400; // "Copied" tick on copy buttons
 export const TOAST_MS = 2600;
 export const TOAST_WITH_ACTION_MS = 5000; // toasts with Undo stay longer

@@ -12,7 +12,7 @@ import { SystemPromptChip } from './SystemPromptChip';
 import { MessageInput } from './MessageInput';
 import { ToolsChip } from './ToolsChip';
 
-/** The message box: in the middle of a new chat, at the bottom once there are messages. Enter sends (Ctrl+Enter from a code block), Shift+Enter adds a line; while a reply streams, the button stops it.
+/** The message box: in the middle of a new chat, docked at the bottom once there are messages. Enter sends (Ctrl+Enter from a code block), Shift+Enter adds a line; while a reply streams, the button stops it.
     Images, documents and text files are attached with the button, by pasting, or by dropping them anywhere on the app. */
 export function Composer({ showJump, onJump }: { showJump: boolean; onJump: () => void }) {
   const text = useStore((s) => s.composerText);
@@ -51,7 +51,7 @@ export function Composer({ showJump, onJump }: { showJump: boolean; onJump: () =
       <div className="composer">
         <button className={'jump' + (showJump ? ' show' : '')} onClick={onJump}>
           <ArrowDownIcon />
-          Jump to latest
+          Latest
         </button>
         <form className="box" ref={box} onSubmit={submit}>
           <label className="sr" htmlFor="input">

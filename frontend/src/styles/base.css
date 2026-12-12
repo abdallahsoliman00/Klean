@@ -11,4 +11,8 @@ svg{display:block}
 [hidden]{display:none!important}
 .spin{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fade-in{from{opacity:0}}
+@keyframes fresh{from{opacity:0;transform:translateY(-6px)}}
+/* a change of light, dark or scheme cross-fades the whole page (lib/theme.ts) */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.32s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
