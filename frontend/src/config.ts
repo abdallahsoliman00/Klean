@@ -189,6 +189,7 @@ export const COMPOSER_GLIDE_MS = 620;
 /** The welcome's exit on that same move: it rises this many pixels as it fades. */
 export const WELCOME_LIFT = { ms: 360, rise: 24 } as const;
 export const STREAM_WORD_MS = 550; // a streamed word's fade-in; matches .prose .w in Prose.css
+export const SCROLL_GLIDE_MAX_MS = 1500; // the longest a smooth scroll to the latest message is waited for
 export const AUTOSIZE_MS = 220; // a text box growing or shrinking with its text
 export const FAVOURITES_SHOWN = 5; // favourites listed before "Show more"
 export const REORDER_GLIDE_MS = 480; // a chat gliding into or out of Favourites
