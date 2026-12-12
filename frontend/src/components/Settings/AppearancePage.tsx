@@ -1,5 +1,6 @@
 import { CODE_SCHEMES, FONT_NAMES, FONT_ROLES, SCHEMES, THEME_PREFS, type FontId } from '../../config';
 import { getStore, useStore } from '../../store';
+import { Seg } from '../common/Seg';
 import { SettingsLayout } from './SettingsLayout';
 import { CodeHalf, SchemeHalf, Swatches } from './Swatches';
 
@@ -25,13 +26,13 @@ export function AppearancePage() {
       <div className="field">
         <label>Mode</label>
         <p className="sub">System follows your device and switches with it.</p>
-        <div className="seg" role="radiogroup" aria-label="Mode">
+        <Seg selected={pref} role="radiogroup" aria-label="Mode">
           {THEME_PREFS.map((v) => (
             <button key={v} className={pref === v ? 'on' : ''} role="radio" aria-checked={pref === v} onClick={() => setThemePref(v)}>
               {capitalise(v)}
             </button>
           ))}
-        </div>
+        </Seg>
       </div>
       <div className="field wide">
         <label id="schemeLabel">Colour scheme</label>

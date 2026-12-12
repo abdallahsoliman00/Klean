@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { PALETTE_FOCUS_MS } from '../../config';
+import { useSlidingIndicator } from '../../hooks/useSlidingIndicator';
 import { getStore, useStore } from '../../store';
 import type { Model, Provider } from '../../types';
 import { CheckIcon, RefreshIcon } from '../common/icons';
@@ -52,6 +53,7 @@ export function ModelPalette() {
   const isCurrent = (e: Entry) => sel.providerId === e.provider.id && sel.model === e.model.id;
   const currentIndex = flat.findIndex(isCurrent);
   const active = index !== null && index < flat.length ? index : Math.max(0, currentIndex);
+  useSlidingIndicator(list, '.p-item.sel', `${q}|${active}|${flat.length}`);
 
   const move = (i: number) => {
     setIndex(i);
@@ -93,7 +95,7 @@ export function ModelPalette() {
         />
         <kbd>Esc</kbd>
       </div>
-      <div className="palette-list" role="listbox" ref={list}>
+      <div className="palette-list slider" role="listbox" ref={list}>
         {groups.map(({ p, matching, start }) => (
           <Fragment key={p.id}>
             <div className="p-group">

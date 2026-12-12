@@ -4,6 +4,7 @@ import { useStore } from '../../store';
 import { artifactPanelOpen, shownArtifact } from '../../store/selectors';
 import type { ToolPart } from '../../types';
 import { Glyph } from '../common/Glyph';
+import { ChevronRightIcon } from '../common/icons';
 
 /** The inline handle for an artifact (or a report) that lives in the panel. Crossed out once it is deleted. */
 export function ArtifactCard({ part: p, running }: { part: ToolPart; running: boolean }) {
@@ -47,7 +48,7 @@ export function ArtifactCard({ part: p, running }: { part: ToolPart; running: bo
           {!gone && !!r.version && <span className="ver">{'v' + r.version}</span>}
         </span>
       </span>
-      {!gone && <span className="a-go">Open</span>}
+      {!gone && <ChevronRightIcon className="a-go" />}
     </button>
   );
 }

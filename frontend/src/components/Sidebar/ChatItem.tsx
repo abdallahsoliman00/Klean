@@ -2,22 +2,28 @@ import { useState } from 'react';
 import { DotsIcon, EditIcon, ExpandIcon, SpinnerIcon, StarIcon, TrashIcon } from '../common/icons';
 import { chatUrl } from '../../lib/urls';
 import { getStore, useStore } from '../../store';
+import { selectedChatId } from '../../store/selectors';
 import type { ChatSummary } from '../../types';
 import { RenameInput } from '../common/RenameInput';
 
 /** One row in the chat list: opens the chat; double-click or the menu renames it; the star keeps it under Favourites.
     The row is a link to the chat, so the browser can open it in another tab (middle click, Ctrl or Cmd click, its own menu). */
 export function ChatItem({ chat }: { chat: ChatSummary }) {
-  const active = useStore((s) => s.chat?.id === chat.id);
-  const fresh = useStore((s) => s.freshChatId === chat.id);
+  const active = useStore((s) => selectedChatId(s) === chat.id);
   const { openChat, renameChat, deleteChat, toggleFavorite, showMenu } = getStore();
   const starLabel = chat.favorite ? 'Remove from favourites' : 'Add to favourites';
   const [renaming, setRenaming] = useState(false);
+  /** The star pops once when it is clicked. */
+  const [pop, setPop] = useState(false);
+  const star = () => {
+    setPop(true);
+    void toggleFavorite(chat);
+  };
 
   const openMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     showMenu(e.currentTarget, [
-      { label: starLabel, icon: <StarIcon filled={chat.favorite} />, run: () => toggleFavorite(chat) },
+      { label: starLabel, icon: <StarIcon filled={chat.favorite} />, run: star },
       { label: 'Open in new tab', icon: <ExpandIcon />, run: () => window.open(chatUrl(chat.id), '_blank', 'noopener') },
       { label: 'Rename', icon: <EditIcon />, run: () => setRenaming(true) },
       { label: 'Delete', icon: <TrashIcon />, danger: true, run: () => deleteChat(chat) },
@@ -25,7 +31,7 @@ export function ChatItem({ chat }: { chat: ChatSummary }) {
   };
 
   return (
-    <div className={'chat-item' + (active ? ' active' : '') + (fresh ? ' fresh' : '')}>
+    <div className={'chat-item' + (active ? ' active' : '')} data-flip={chat.id}>
       {renaming ? (
         <RenameInput
           label="Chat title"
@@ -54,7 +60,14 @@ export function ChatItem({ chat }: { chat: ChatSummary }) {
               <SpinnerIcon size={12} />
             </span>
           )}
-          <button className={'more star' + (chat.favorite ? ' on' : '')} aria-label={starLabel} title={starLabel} aria-pressed={chat.favorite} onClick={() => toggleFavorite(chat)}>
+          <button
+            className={'more star' + (chat.favorite ? ' on' : '') + (pop ? ' pop' : '')}
+            aria-label={starLabel}
+            title={starLabel}
+            aria-pressed={chat.favorite}
+            onClick={star}
+            onAnimationEnd={() => setPop(false)}
+          >
             <StarIcon filled={chat.favorite} />
           </button>
           <button className="more" aria-label="Chat options" onClick={openMenu}>

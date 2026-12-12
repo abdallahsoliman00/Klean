@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent } from 'react';
+import { motionOk } from '../lib/motion';
 import { useStore } from '../store';
 import { emptyChat } from '../store/selectors';
 
@@ -11,7 +12,7 @@ export function useOnFirstSend(leaving: () => void) {
       useStore.subscribe((now, before) => {
         if (!emptyChat(before) || emptyChat(now)) return;
         const sent = !!now.enterKey && !!now.chat?.messages.some((m) => m.key === now.enterKey);
-        if (sent && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) onSend();
+        if (sent && motionOk()) onSend();
       }),
     [],
   );
