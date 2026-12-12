@@ -67,12 +67,12 @@
 }
 
 /* file artifacts (FileView): loading, the browser's PDF viewer, an image, and the download card */
-.art-loading{margin:auto;display:flex;align-items:center;gap:8px;padding:28px;color:var(--faint);font-size:13px}
+.art-loading{margin:auto;display:flex;align-items:center;gap:8px;padding:28px;color:var(--faint);font-size:13px;animation:fade-in .2s .15s both}
 .art-view .art-pdf{background:var(--bg)}
 .art-image{display:grid;place-items:center;padding:20px;background:var(--bg)}
-.art-image img{max-width:100%;height:auto;box-shadow:0 0 0 1px var(--line);background:repeating-conic-gradient(var(--line-soft) 0 25%,transparent 0 50%) 0 0/16px 16px}
+.art-image img{max-width:100%;height:auto;box-shadow:0 0 0 1px var(--line);background:repeating-conic-gradient(var(--line-soft) 0 25%,transparent 0 50%) 0 0/16px 16px;border-radius:4px;animation:fade-in .2s}
 .file-card-wrap{display:grid;place-items:center;padding:24px}
-.file-card{display:grid;justify-items:center;gap:6px;max-width:340px;text-align:center}
+.file-card{display:grid;justify-items:center;gap:6px;max-width:340px;text-align:center;animation:fade-in .2s}
 .file-card>svg{margin-bottom:8px}
 .file-card-name{font-weight:600;font-size:15px;overflow-wrap:anywhere}
 .file-card-meta{font-size:13px;color:var(--faint)}
