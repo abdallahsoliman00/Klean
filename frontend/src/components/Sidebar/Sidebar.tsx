@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import logo from '../../assets/logo.svg?raw';
 import { api } from '../../api';
 import { PanelIcon, PlusIcon } from '../common/icons';
+import { SidebarToggle } from './SidebarToggle';
 import { useStore } from '../../store';
 import { ChatList } from './ChatList';
 import { ChatSearch } from './ChatSearch';
@@ -24,6 +25,7 @@ export function Sidebar() {
             <span className="brand-name">Klean</span>
             {version && <span className="brand-version">{version === 'dev' ? 'dev' : `v${version}`}</span>}
           </div>
+          <SidebarToggle />
         </div>
         <button className="new-chat" onClick={() => newChat()}>
           <PlusIcon size={16} />

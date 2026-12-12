@@ -30,3 +30,6 @@
 .ftype-image{color:color-mix(in srgb,#8456C9 80%,var(--ink))}
 .ftype-other{color:var(--muted)}
 .glyph.file{background:var(--line-soft)}
+/* text that changed in place: the model name, the chat title (SwapText) */
+.swap-in{animation:swap-in .16s var(--glide) both}
+@keyframes swap-in{from{opacity:0;transform:translateY(4px)}}

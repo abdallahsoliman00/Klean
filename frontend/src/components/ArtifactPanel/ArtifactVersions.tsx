@@ -7,6 +7,7 @@ import { artifactPanelOpen } from '../../store/selectors';
 import type { Artifact, ArtifactVersion } from '../../types';
 import { CaretDownIcon, CheckIcon } from '../common/icons';
 import { Popover } from '../common/Popover';
+import { Seg } from '../common/Seg';
 import { ArtifactMeta } from './ArtifactMeta';
 
 const POPOVER_ID = 'versions';
@@ -36,13 +37,13 @@ export function ArtifactVersions({ artifact: a, versions }: { artifact: Artifact
     <>
       <span className="a-meta">{kindLabel(a)}</span>
       {versions.length <= MAX_VERSION_TABS ? (
-        <div className="seg small versions" role="radiogroup" aria-label="Version">
+        <Seg selected={a.version} className="small versions" role="radiogroup" aria-label="Version">
           {versions.map(({ version: v }) => (
             <button key={v} role="radio" className={v === a.version ? 'on' : ''} aria-checked={v === a.version} title={v === latest ? 'Latest version' : `Version ${v}`} onClick={() => pick(v)}>
               {'v' + v}
             </button>
           ))}
-        </div>
+        </Seg>
       ) : (
         <>
           <button className="btn small versions" aria-haspopup="true" aria-expanded={expanded} title="Choose a version" onClick={(e) => togglePopover(POPOVER_ID, e.currentTarget)}>

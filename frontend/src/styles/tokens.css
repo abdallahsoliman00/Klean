@@ -5,7 +5,7 @@
 :root{
   /* --prose (responses), --prompt and --mono (code) are the user's to change: FONT_ROLES in config.ts, whose defaults match these */
   --ui:"Instrument Sans",system-ui,sans-serif; --prose:"Newsreader",Georgia,serif; --prompt:"Instrument Sans",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
-  --ease:cubic-bezier(.2,.8,.2,1); --sidebar:280px; --art:clamp(380px,40vw,680px);
+  --ease:cubic-bezier(.2,.8,.2,1); --glide:cubic-bezier(.32,.72,0,1); /* snap for presses and hovers, glide for anything that travels (GLIDE in lib/motion.ts) */ --sidebar:280px; --art:clamp(380px,40vw,680px);
 }
 :root,[data-scheme="klean"]{
   --bg:#E8ECEB; --surface:#F6F8F7; --raised:#FFFFFF; --ink:#18201F; --muted:#5A6866; --faint:#7C8987;

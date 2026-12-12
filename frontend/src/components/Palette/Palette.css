@@ -8,7 +8,9 @@
 .p-group button{display:flex;align-items:center;gap:4px;padding:2px 6px;border-radius:6px;color:var(--faint)}
 .p-group button:hover{background:var(--line-soft);color:var(--ink)}
 .p-item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:9px;text-align:left}
-.p-item.sel{background:var(--accent-soft)}
+.p-item.sel,.palette-list.slider::before{background:var(--accent-soft)}
+.palette-list.slider::before{border-radius:9px}
+.palette-list.slider[data-indicator] .p-item.sel{background:none}
 .p-item .m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .p-item .meta{font-size:12px;color:var(--faint)}
 .p-item .check{color:var(--accent);visibility:hidden}

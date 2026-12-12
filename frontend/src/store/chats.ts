@@ -19,8 +19,6 @@ export interface ChatsSlice {
   chatDefaults: ChatConfig | null;
   /** The composer's text. */
   composerText: string;
-  /** A chat whose row should animate in (it just got its title). */
-  freshChatId: string | null;
   /** The thread is fading out before another chat paints. */
   switching: boolean;
   /** Bumped whenever the thread is redrawn from scratch; the thread then scrolls to the bottom. */
@@ -30,7 +28,7 @@ export interface ChatsSlice {
   openChat(id: string): Promise<void>;
   newChat(): Promise<void>;
   renameChat(id: string, title: string): Promise<void>;
-  /** A title the backend wrote for a chat; its row in the sidebar animates. */
+  /** A title the backend wrote for a chat. */
   setChatTitle(id: string, title: string): void;
   deleteChat(c: ChatSummary): Promise<void>;
   /** Changes a chat in the list, and the open chat when it is the same one. */
@@ -84,7 +82,6 @@ export const createChatsSlice: Slice<ChatsSlice> = (set, get) => {
     draft: null,
     chatDefaults: null,
     composerText: '',
-    freshChatId: null,
     switching: false,
     threadVersion: 0,
 
@@ -141,7 +138,6 @@ export const createChatsSlice: Slice<ChatsSlice> = (set, get) => {
 
     setChatTitle(id, title) {
       get().patchChat(id, { title });
-      set({ freshChatId: id });
     },
 
     async deleteChat(c) {
@@ -165,6 +161,7 @@ export const createChatsSlice: Slice<ChatsSlice> = (set, get) => {
       get().patchChat(id, { favorite: !favorite });
       try {
         await api.chats.update(id, { favorite: !favorite });
+        get().toast(favorite ? 'Removed from favourites' : 'Added to favourites');
       } catch (e) {
         get().patchChat(id, { favorite });
         get().toast(`Couldn’t ${favorite ? 'remove' : 'add'} “${title}” ${favorite ? 'from' : 'to'} favourites. ${(e as Error).message}`);
