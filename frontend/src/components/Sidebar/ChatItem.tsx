@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { DotsIcon, EditIcon, ExpandIcon, SpinnerIcon, StarIcon, TrashIcon } from '../common/icons';
 import { chatUrl } from '../../lib/urls';
 import { getStore, useStore } from '../../store';
+import { selectedChatId } from '../../store/selectors';
 import type { ChatSummary } from '../../types';
 import { RenameInput } from '../common/RenameInput';
 
 /** One row in the chat list: opens the chat; double-click or the menu renames it; the star keeps it under Favourites.
     The row is a link to the chat, so the browser can open it in another tab (middle click, Ctrl or Cmd click, its own menu). */
 export function ChatItem({ chat }: { chat: ChatSummary }) {
-  const active = useStore((s) => s.chat?.id === chat.id);
+  const active = useStore((s) => selectedChatId(s) === chat.id);
   const { openChat, renameChat, deleteChat, toggleFavorite, showMenu } = getStore();
   const starLabel = chat.favorite ? 'Remove from favourites' : 'Add to favourites';
   const [renaming, setRenaming] = useState(false);

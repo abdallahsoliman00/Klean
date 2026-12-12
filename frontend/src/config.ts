@@ -183,13 +183,14 @@ export const CONTEXT_RING_LENGTH = 43.98;
 
 /* ---------- timings (ms) ---------- */
 
-export const THREAD_FADE_MS = 150; // fade-out before a different chat paints
+export const THREAD_FADE_MS = 100; // fade-out before a different chat paints
 /** The composer's move from the middle of a new chat to its dock on the first message. */
 export const COMPOSER_GLIDE_MS = 620;
 /** The welcome's exit on that same move: it rises this many pixels as it fades. */
 export const WELCOME_LIFT = { ms: 360, rise: 24 } as const;
 export const STREAM_WORD_MS = 550; // a streamed word's fade-in; matches .prose .w in Prose.css
 export const AUTOSIZE_MS = 220; // a text box growing or shrinking with its text
+export const FAVOURITES_SHOWN = 5; // favourites listed before "Show more"
 export const REORDER_GLIDE_MS = 480; // a chat gliding into or out of Favourites
 export const COPY_FEEDBACK_MS = 1400; // "Copied" tick on copy buttons
 export const TOAST_MS = 2600;
