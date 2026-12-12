@@ -11,7 +11,7 @@ export function CopyCall({ part: p, running }: { part: ToolPart; running: boolea
   return (
     <ToolRow icon={running ? <SpinnerIcon /> : <CopyIcon />}>
       <span className="t-text">
-        {running ? 'Copying' : 'Copied'} {title ? <b className="t-name">{title}</b> : 'an artifact'} into the sandbox{running ? '…' : ''}
+        {running ? 'Copying' : 'Copied'} {title ? <b>{title}</b> : 'an artifact'} into the sandbox{running ? '…' : ''}
       </span>
       {!running && p.result?.path && <span className="t-aside">{p.result.path}</span>}
     </ToolRow>

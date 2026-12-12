@@ -1,7 +1,7 @@
 import { TOOLS_UNSUPPORTED_MARK } from '../../config';
 import { getStore, useStore } from '../../store';
 import type { LiveReply } from '../../store/send';
-import { PartView } from '../Parts/PartView';
+import { PartItems } from '../Parts/Parts';
 
 function openSkills() {
   getStore().setSettingsPage({ kind: 'skills' });
@@ -18,9 +18,7 @@ export function LiveMessage({ live }: { live: LiveReply }) {
     <div className="msg assistant enter">
       <div className="who">{live.model}</div>
       <div className="parts">
-        {live.parts.map((p, i) => (
-          <PartView key={i} part={p} streaming caret={live.active && i === last && p.type === 'text'} />
-        ))}
+        <PartItems parts={live.parts} streaming caretAt={live.active && live.parts[last]?.type === 'text' ? last : undefined} />
         {live.waiting && (
           <div className="thinking">
             <i />

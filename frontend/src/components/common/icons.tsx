@@ -52,9 +52,6 @@ export const AlertIcon = (p: IconProps) => (
 export const AskIcon = (p: IconProps) => (
   <Line {...p} strokeLinecap="round" strokeLinejoin="round"><path d="M6.1 6.2a2 2 0 113 1.7c-.7.4-1.1.9-1.1 1.6M8 11.6v.1" /><circle cx="8" cy="8" r="5.8" /></Line>
 );
-export const ChevronIcon = () => (
-  <svg className="chev" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 3l3 3-3 3" /></svg>
-);
 export const SpinnerIcon = (p: IconProps) => (
   <Line {...p} className="spin" strokeWidth={1.6} strokeLinecap="round"><path d="M8 2.2a5.8 5.8 0 105.8 5.8" /></Line>
 );
@@ -77,8 +74,8 @@ export const RefreshIcon = ({ spinning }: { spinning?: boolean }) => (
 export const CloseIcon = () => (
   <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
 );
-export const CaretDownIcon = () => (
-  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.6}><path d="M3 4.5l3 3 3-3" /></svg>
+export const CaretDownIcon = ({ className }: IconProps) => (
+  <svg className={className} width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.6}><path d="M3 4.5l3 3 3-3" /></svg>
 );
 export const ChevronRightIcon = ({ className }: IconProps) => (
   <svg className={className} width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M5.5 3.5L9 7l-3.5 3.5" /></svg>
