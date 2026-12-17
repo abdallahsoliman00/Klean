@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { EditIcon } from '../common/icons';
 import { api } from '../../api';
+import { renderMessageMarkdown } from '../../lib/markdown';
 import { useStore } from '../../store';
 import { FileChips } from '../Images/FileChips';
 import { ImageStrip } from '../Images/ImageStrip';
@@ -18,6 +19,7 @@ export function UserMessage({ message: m, isLast, enter }: MessageProps) {
   const images = m.images ?? [];
   const files = m.files ?? [];
   const uploads = m.uploads ?? [];
+  const html = useMemo(() => renderMessageMarkdown(m.content), [m.content]);
 
   return (
     <div className={messageClass('user', isLast, enter)}>
@@ -29,11 +31,7 @@ export function UserMessage({ message: m, isLast, enter }: MessageProps) {
         <EditBox initial={m.content} allowEmpty={images.length > 0 || uploads.length > 0} onCancel={() => setEditing(false)} onSave={(content) => send({ content, editMessageId: m.id })} />
       ) : (
         <>
-          {m.content && (
-            <div className="bubble" dir="auto">
-              {m.content}
-            </div>
-          )}
+          {m.content && <div className="bubble rich" dir="auto" dangerouslySetInnerHTML={{ __html: html }} />}
           <div className="tools">
             {m.content && <CopyButton text={m.content} />}
             <ToolButton icon={<EditIcon />} label="Edit" onClick={() => !streaming && setEditing(true)} />
