@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseBlocks, serializeBlocks, splitAtFence } from '../src/lib/composerBlocks.ts';
+import { parseBlocks, serializeBlocks, splitAtFence, splitInlineCode } from '../src/lib/composerBlocks.ts';
 
 const t = (value) => ({ code: false, lang: '', value });
 const c = (lang, value) => ({ code: true, lang, value });
@@ -24,4 +24,15 @@ test('Enter at the end of a fence line splits around it', () => {
   assert.deepEqual(splitAtFence('a\n```\nb', 5), { before: 'a', lang: '', after: 'b' });
   assert.equal(splitAtFence('hi ```go', 8), null);
   assert.equal(splitAtFence('```go', 3), null); // caret mid-line
+});
+
+test('splitInlineCode finds backtick pairs on one line', () => {
+  assert.deepEqual(splitInlineCode('run `npm ci` then `go test`'), [
+    { code: false, text: 'run ' },
+    { code: true, text: '`npm ci`' },
+    { code: false, text: ' then ' },
+    { code: true, text: '`go test`' },
+    { code: false, text: '' },
+  ]);
+  assert.deepEqual(splitInlineCode('a `b\nc and ``'), [{ code: false, text: 'a `b\nc and ``' }]);
 });

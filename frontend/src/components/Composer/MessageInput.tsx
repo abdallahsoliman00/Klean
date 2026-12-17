@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useAutosize } from '../../hooks/useAutosize';
-import { type Block, joinText, parseBlocks, serializeBlocks, splitAtFence } from '../../lib/composerBlocks';
+import { type Block, joinText, parseBlocks, serializeBlocks, splitAtFence, splitInlineCode } from '../../lib/composerBlocks';
 import { composerInput } from '../../lib/focus';
 import { highlightBlock } from '../../lib/highlight';
 
@@ -11,7 +11,7 @@ interface Props {
   onSend: () => void;
 }
 
-/** The composer's text as blocks: text, and code blocks in a monospace box with highlighting. Typing ```lang
+/** The composer's text as blocks: text (its `inline code` marked), and code blocks in a monospace box with highlighting. Typing ```lang
     and a new line opens a code block (its closing fence comes with it); in it Enter adds lines, and a bare ``` then Enter (or the arrow keys) leaves it. */
 export function MessageInput({ text, setText, placeholder, onSend }: Props) {
   // the blocks follow the store's text; they are parsed again only when it changes from elsewhere
@@ -113,31 +113,33 @@ export function MessageInput({ text, setText, placeholder, onSend }: Props) {
   return (
     <div className="input-blocks" onMouseDown={focusEnd}>
       {blocks.map((b, i) => {
-        const field = (
-          <AutoTextarea
-            key={i}
-            elRef={(el) => {
-              inputs.current[i] = el;
-              if (i === 0) composerInput.current = el;
-            }}
-            id={i === 0 ? 'input' : undefined}
-            className={b.code ? undefined : 'text-input'}
-            dir={b.code ? 'ltr' : 'auto'}
-            spellCheck={!b.code}
-            aria-label={b.code ? `${b.lang || 'Code'} block` : undefined}
-            placeholder={i === 0 && blocks.length === 1 ? placeholder : undefined}
-            value={b.value}
-            onChange={(e) => onChange(i, e.target.value, e.target.selectionStart)}
-            onKeyDown={(e) => onKeyDown(i, e)}
-          />
-        );
-        if (!b.code) return field;
+        const props = {
+          ref: (el: HTMLTextAreaElement | null) => {
+            inputs.current[i] = el;
+            if (i === 0) composerInput.current = el;
+          },
+          id: i === 0 ? 'input' : undefined,
+          rows: 1,
+          value: b.value,
+          onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => onChange(i, e.target.value, e.target.selectionStart),
+          onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => onKeyDown(i, e),
+        };
+        if (!b.code) {
+          const hint = i === 0 && blocks.length === 1 ? placeholder : undefined;
+          return (
+            <div key={i} className="text-input-area">
+              <InlineCodeMarks value={b.value} />
+              <AutoTextarea {...props} className="text-input" dir="auto" placeholder={hint} />
+            </div>
+          );
+        }
+        // the highlighted copy sets the box's height, so the code always fits it however it wraps
         return (
           <div key={i} className="code-input">
             <div className="code-input-lang">{b.lang || 'code'}</div>
             <div className="code-input-area">
               <pre aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlightBlock(b.value, b.lang) + '\n' }} />
-              {field}
+              <textarea {...props} dir="ltr" spellCheck={false} aria-label={`${b.lang || 'Code'} block`} />
             </div>
           </div>
         );
@@ -146,17 +148,29 @@ export function MessageInput({ text, setText, placeholder, onSend }: Props) {
   );
 }
 
+/** A copy of a text block's text, laid out alike under its textarea, that marks each run of `inline code` with a chip.
+    The textarea draws the text itself, so its caret and selection stay exactly where the letters are. */
+function InlineCodeMarks({ value }: { value: string }) {
+  const runs = splitInlineCode(value);
+  if (runs.length === 1) return null;
+  return (
+    <div className="text-marks" aria-hidden="true" dir="auto">
+      {runs.map((r, i) => (r.code ? <mark key={i}>{r.text}</mark> : r.text))}
+      {'\n'}
+    </div>
+  );
+}
+
 /** A textarea that grows with its text. */
-function AutoTextarea({ elRef, ...props }: React.ComponentProps<'textarea'> & { elRef: (el: HTMLTextAreaElement | null) => void }) {
+function AutoTextarea({ ref, ...props }: React.ComponentProps<'textarea'> & { ref: (el: HTMLTextAreaElement | null) => void }) {
   const own = useRef<HTMLTextAreaElement>(null);
   useAutosize(own, String(props.value));
   return (
     <textarea
       {...props}
-      rows={1}
       ref={(el) => {
         own.current = el;
-        elRef(el);
+        ref(el);
       }}
     />
   );

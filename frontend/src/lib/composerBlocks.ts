@@ -53,3 +53,8 @@ export function splitAtFence(value: string, caret: number): { before: string; la
 
 /** Two runs of text as one, a line apart. */
 export const joinText = (a: string, b: string) => (a && b ? a + '\n' + b : a + b);
+
+/** A run of text split where `inline code` starts and ends (backticks and all), for marking the code in the composer. */
+export function splitInlineCode(value: string): { code: boolean; text: string }[] {
+  return value.split(/(`[^`\n]+`)/).map((run, i) => ({ code: i % 2 === 1, text: run }));
+}
