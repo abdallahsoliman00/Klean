@@ -12,11 +12,19 @@ test('the marked HTML holds exactly the text typed', () => {
   }
 });
 
-test('markdown is marked, marks and all', () => {
-  assert.equal(markText('`npm ci`'), '<code class="md-code"><span class="md-mark">`</span>npm ci<span class="md-mark">`</span></code>');
-  assert.equal(markText('**b**'), '<span class="md-strong md-mark">**</span><span class="md-strong">b</span><span class="md-strong md-mark">**</span>');
-  assert.equal(markText('a _i_'), 'a <span class="md-em md-mark">_</span><span class="md-em">i</span><span class="md-em md-mark">_</span>');
-  assert.equal(markText('- item'), '<span class="md-bullet">-</span> item');
+test('markdown is marked, each mark with its span', () => {
+  assert.equal(
+    markText('`npm ci`'),
+    '<code class="md-code"><span class="md-mark" data-from="0" data-to="8">`</span>npm ci<span class="md-mark" data-from="0" data-to="8">`</span></code>',
+  );
+  assert.equal(
+    markText('x **b**'),
+    'x <span class="md-strong md-mark" data-from="2" data-to="7">**</span><span class="md-strong">b</span><span class="md-strong md-mark" data-from="2" data-to="7">**</span>',
+  );
+  assert.equal(
+    markText('a\n- _i_'),
+    'a\n<span class="md-bullet">-</span> <span class="md-em md-mark" data-from="4" data-to="7">_</span><span class="md-em">i</span><span class="md-em md-mark" data-from="4" data-to="7">_</span>',
+  );
   assert.equal(markText('snake_case_name and 2 * 3 * 4'), 'snake_case_name and 2 * 3 * 4');
 });
 

@@ -14,8 +14,9 @@
 .code-input{margin:6px 12px;border-radius:10px;background:var(--code-bg);box-shadow:inset 0 0 0 1px var(--line)}
 .code-input-lang{padding:6px 12px 0;font:500 11px/1.4 var(--ui);color:var(--faint);text-transform:lowercase}
 .code-field{padding:4px 12px 10px;font:13px/1.6 var(--mono);overflow-wrap:anywhere;tab-size:4;color:var(--ink)}
-/* markdown marked as it is typed (lib/composerMarks.ts): the marks stay in the text, faint */
-.md-mark{color:var(--faint)}
+/* markdown marked as it is typed (lib/composerMarks.ts): a span's marks show, faint, only while the caret is at it */
+.md-mark{font-size:0;color:var(--faint)}
+.md-mark.on{font-size:inherit}
 .md-strong{font-weight:600}
 .md-em{font-style:italic}
 .md-code{font-family:var(--mono);font-size:.88em;background:var(--code-bg);border-radius:5px;padding:.1em .3em}

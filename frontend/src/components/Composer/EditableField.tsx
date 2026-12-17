@@ -51,6 +51,7 @@ export function EditableField({ ref, value, lang, onEdit, onHistory, onKeyDown, 
     root.innerHTML = html + '<br>'; // the <br> gives a last empty line its height
     shown.current = html;
     if (selection) select(root, ...selection);
+    revealMarks(root, selection);
   });
 
   const selection = (): [number, number] => selectionIn(el.current!) ?? [latest.current.value.length, latest.current.value.length];
@@ -69,6 +70,7 @@ export function EditableField({ ref, value, lang, onEdit, onHistory, onKeyDown, 
       const root = el.current!;
       root.focus({ preventScroll: true });
       select(root, at, at);
+      revealMarks(root, [at, at]);
       revealCaret(root);
     },
   }));
@@ -123,13 +125,17 @@ export function EditableField({ ref, value, lang, onEdit, onHistory, onKeyDown, 
     const onSelectionChange = () => {
       const s = selectionIn(root);
       if (s) lastSelection.current = s;
+      revealMarks(root, document.activeElement === root ? s : null);
     };
     root.addEventListener('beforeinput', onBeforeInput);
     root.addEventListener('compositionstart', onCompositionStart);
     root.addEventListener('compositionend', onCompositionEnd);
     root.addEventListener('input', onInput);
+    const onBlur = () => revealMarks(root, null);
     document.addEventListener('selectionchange', onSelectionChange);
+    root.addEventListener('blur', onBlur);
     return () => {
+      root.removeEventListener('blur', onBlur);
       root.removeEventListener('beforeinput', onBeforeInput);
       root.removeEventListener('compositionstart', onCompositionStart);
       root.removeEventListener('compositionend', onCompositionEnd);
@@ -218,6 +224,15 @@ function select(root: HTMLElement, start: number, end: number) {
   const s = getSelection()!;
   s.removeAllRanges();
   s.addRange(r);
+}
+
+/** Shows the markdown marks (lib/composerMarks.ts) of the spans the selection touches, and hides the rest: away from
+    the caret, **bold** reads as bold. */
+function revealMarks(root: HTMLElement, selection: [number, number] | null) {
+  for (const m of root.querySelectorAll<HTMLElement>('.md-mark')) {
+    const on = !!selection && selection[0] <= Number(m.dataset.to) && selection[1] >= Number(m.dataset.from);
+    m.classList.toggle('on', on);
+  }
 }
 
 /** The field's text as the page holds it (after an IME edited it). */
