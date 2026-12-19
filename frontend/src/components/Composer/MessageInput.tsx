@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { type Block, joinText, parseBlocks, serializeBlocks, splitAtFence } from '../../lib/composerBlocks';
+import { bulletBefore, continueBullet } from '../../lib/composerMarks';
 import { EditHistory } from '../../lib/editHistory';
 import { composerInput } from '../../lib/focus';
 import { EditableField, type FieldHandle } from './EditableField';
@@ -107,6 +108,12 @@ export function MessageInput({ text, setText, placeholder, onSend }: Props) {
       return update([...blocks.slice(0, i - 1), { ...before, value: joinText(before.value, after.value) }, ...blocks.slice(i + 2)], [i - 1, before.value.length]);
     }
     if (!collapsed) return;
+    const bullet = !b.code && e.key === 'Backspace' ? bulletBefore(b.value, caret) : null;
+    if (bullet !== null) {
+      // the bullet goes in one keystroke, as it shows as one dot
+      e.preventDefault();
+      return update(replace(i, { ...b, value: b.value.slice(0, bullet) + b.value.slice(caret) }), [i, bullet]);
+    }
     if ((e.key === 'ArrowUp' || (!b.code && e.key === 'Backspace')) && caret === 0 && i > 0) {
       e.preventDefault();
       focus(i - 1, blocks[i - 1].value.length);
@@ -129,6 +136,8 @@ export function MessageInput({ text, setText, placeholder, onSend }: Props) {
       const end = i + pasted.length - 1;
       return update(replace(i, ...pasted), [end, pasted[pasted.length - 1].value.length]);
     }
+    const bullet = !blocks[i].code && (kind === 'insertLineBreak' || kind === 'insertParagraph') ? continueBullet(value, caret) : null;
+    if (bullet) [value, caret] = bullet;
     update(replace(i, { ...blocks[i], value }), [i, caret], kind);
   };
 

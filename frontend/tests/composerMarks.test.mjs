@@ -1,7 +1,7 @@
 // Run with `npm test` (Node strips the types from the .ts it imports).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { markText } from '../src/lib/composerMarks.ts';
+import { bulletBefore, continueBullet, markText } from '../src/lib/composerMarks.ts';
 import { EditHistory } from '../src/lib/editHistory.ts';
 
 const textOf = (html) => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -44,4 +44,13 @@ test('quick edits of one kind make one undo step', () => {
   h.record('hi!', 'insertText', 6000); // an edit after undo drops what could be redone
   assert.equal(h.redo(), null);
   assert.equal(h.undo(), 'hi');
+});
+
+test('a new line after a bullet is a bullet; on an empty bullet it ends the list', () => {
+  assert.deepEqual(continueBullet('a\n- one\n', 8), ['a\n- one\n- ', 10]);
+  assert.deepEqual(continueBullet('  * o\nn', 6), ['  * o\n  * n', 10]);
+  assert.deepEqual(continueBullet('- a\n- \n', 7), ['- a\n', 4]);
+  assert.equal(continueBullet('plain\n', 6), null);
+  assert.equal(bulletBefore('x\n  - ', 6), 2);
+  assert.equal(bulletBefore('- a', 3), null);
 });

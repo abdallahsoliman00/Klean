@@ -93,3 +93,22 @@ function markEmphasis(text: string, at: number): string {
   }
   return html;
 }
+
+const lineStart = (value: string, at: number) => value.lastIndexOf('\n', at - 1) + 1;
+
+/** A new line was typed just before `caret`: after a bullet the new line is a bullet too, and on an empty bullet the
+    bullet goes instead, ending the list. The new value and caret, or null when the line was no bullet. */
+export function continueBullet(value: string, caret: number): [string, number] | null {
+  const start = lineStart(value, caret - 1);
+  const line = value.slice(start, caret - 1);
+  const bullet = BULLET.exec(line)?.[0];
+  if (!bullet) return null;
+  if (line === bullet) return [value.slice(0, start) + value.slice(caret), start];
+  return [value.slice(0, caret) + bullet + value.slice(caret), caret + bullet.length];
+}
+
+/** Where the bullet ending at `caret` starts (so one Backspace takes it away), or null when none ends there. */
+export function bulletBefore(value: string, caret: number): number | null {
+  const start = lineStart(value, caret);
+  return BULLET.exec(value.slice(start, caret))?.[0].length === caret - start ? start : null;
+}
