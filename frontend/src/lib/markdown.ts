@@ -1,5 +1,5 @@
-/* Markdown → sanitised HTML. Code blocks get a header with the language and a Copy button
-   (handled by hooks/useCodeCopyButtons). */
+/* Markdown → sanitised HTML. Code blocks get a header with the language and a copy button
+   (handled by hooks/useDocumentListeners). */
 import DOMPurify from 'dompurify';
 import { Marked } from 'marked';
 import { highlightBlock } from './highlight';
@@ -19,8 +19,13 @@ const marked = new Marked({
   },
 }).use(mathExtension);
 
+// CopyIcon and CheckIcon (components/common/icons.tsx) as HTML; the check shows for a moment after a copy
+const COPY_ICONS =
+  '<svg class="i-copy" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="8.5" height="8.5" rx="2"/><path d="M10.5 5V3.8A1.3 1.3 0 009.2 2.5H3.8a1.3 1.3 0 00-1.3 1.3v5.4a1.3 1.3 0 001.3 1.3H5"/></svg>' +
+  '<svg class="i-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3 7-7"/></svg>';
+
 function codeBlock(text: string, lang = '') {
-  return `<div class="code"><div class="code-head"><span>${lang || 'code'}</span><button type="button" data-copy-code>Copy</button></div><pre><code>${highlightBlock(text, lang)}</code></pre></div>`;
+  return `<div class="code"><div class="code-head"><span>${lang || 'code'}</span><button type="button" data-copy-code aria-label="Copy code" title="Copy">${COPY_ICONS}</button></div><pre><code>${highlightBlock(text, lang)}</code></pre></div>`;
 }
 
 /* Models link the files they made by their path in the sandbox: sandbox:/workspace/outputs/cv.docx,

@@ -13,7 +13,6 @@
 .rich ul{padding-left:1.3em}
 .rich li::marker{color:var(--faint)}
 .rich strong{font-weight:600}
-.rich .code-head{padding-top:4px;padding-bottom:4px}
 .msg.user .tools{justify-content:flex-end}
 .edit-box{width:100%;background:var(--raised);border:1px solid var(--accent);border-radius:14px;padding:10px 12px;box-shadow:0 0 0 4px var(--accent-soft)}
 .edit-box textarea{font-family:var(--prompt);width:100%;border:0;outline:none;resize:none;background:transparent;line-height:1.55;min-height:48px}

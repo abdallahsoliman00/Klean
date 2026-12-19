@@ -7,14 +7,14 @@ import { getStore } from '../store';
     and a toast for any promise that failed without a handler. */
 export function useDocumentListeners() {
   useEffect(() => {
-    // the Copy button in each rendered code block
+    // the copy button in each rendered code block
     const onCopyCode = async (e: MouseEvent) => {
       const b = (e.target as Element).closest<HTMLButtonElement>('[data-copy-code]');
       const code = b?.closest('.code')?.querySelector('code');
       if (!b || !code) return;
       if (!(await copyText(code.innerText))) return getStore().toast(COPY_BLOCKED);
-      b.textContent = 'Copied';
-      setTimeout(() => (b.textContent = 'Copy'), COPY_FEEDBACK_MS);
+      b.dataset.copied = '';
+      setTimeout(() => delete b.dataset.copied, COPY_FEEDBACK_MS);
     };
     // links in model output always open in a new tab, without access to this page
     const onLink = (e: MouseEvent) => {
