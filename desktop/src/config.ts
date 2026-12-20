@@ -32,6 +32,10 @@ export const STDERR_MAX = 8 << 10;
 export const WINDOW_TITLE = 'Klean';
 export const WINDOW_SIZE = { width: 1280, height: 840 };
 export const WINDOW_MIN_SIZE = { minWidth: 480, minHeight: 400 };
+/** The zoom steps Ctrl + and Ctrl - move through, as Chrome's; 1 is actual size (Ctrl 0). */
+export const ZOOM_FACTORS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
+/** Where the zoom level is kept, in the app's data folder. */
+export const ZOOM_FILE = 'zoom.json';
 /** The page shown while the server starts (desktop/loading), from the app's root. */
 export const LOADING_PAGE = 'loading/index.html';
 /** The window icon on Linux; macOS and Windows take the bundle's. */
