@@ -4,6 +4,7 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, type BrowserWindowConstructorOptions, shell, type WebContents } from 'electron';
 import * as config from './config';
+import * as zoom from './zoom';
 
 let main: BrowserWindow | null = null;
 /** Why Klean couldn't start, kept for the loading page if it hasn't loaded yet. */
@@ -75,6 +76,7 @@ function applyRules(contents: WebContents, origin: string): void {
     return { action: 'allow', overrideBrowserWindowOptions: options() };
   });
   contents.on('did-create-window', (window) => applyRules(window.webContents, origin));
+  zoom.track(contents);
 }
 
 /** Whether url is one of Klean's pages: the server's, or the loading page the app serves itself. */
