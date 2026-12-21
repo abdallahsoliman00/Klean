@@ -22,6 +22,8 @@
 .md-code{font-family:var(--mono);font-size:.88em;background:var(--code-bg);border-radius:5px;padding:.1em .3em}
 .md-bullet{position:relative;display:inline-block;width:.9em;margin-left:.6em;color:transparent}
 .md-bullet::before{content:"";position:absolute;left:50%;top:50%;width:.38em;height:.38em;border-radius:50%;background:var(--muted);transform:translate(-50%,-50%)}
+/* a number sits where a bullet's dot would, right-aligned so 9. and 10. line up */
+.md-number{display:inline-block;min-width:1.2em;margin-left:.3em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
 .box-row{margin-top:auto;display:flex;align-items:center;gap:6px;padding:6px 8px 8px 10px}
 .chip{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;color:var(--muted);font-size:12.5px}
 .chip:hover,.chip[aria-expanded="true"]{background:var(--line-soft);color:var(--ink)}

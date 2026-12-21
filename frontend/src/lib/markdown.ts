@@ -45,7 +45,7 @@ function outputPath(href: string): string | null {
 const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 /* The user's own messages get a little markdown only: fenced code, `inline code`, *italics* and _italics_, **bold**,
-   and lines starting "* " or "- " as bullets. Everything else (headings, links, quotes, numbered lists, an
+   and lines starting "* " or "- " as bullets or "1. " as numbered items. Everything else (headings, links, quotes, an
    indented line, a backslash) stays the text they typed. Each line break they typed stays one too. */
 const none = () => undefined;
 const messageMarked = new Marked({
@@ -61,7 +61,7 @@ const messageMarked = new Marked({
     html: none,
     def: none,
     table: none,
-    list: (src) => (/^ {0,3}[*-][ \t]/.test(src) ? false : undefined), // false: the usual list tokenizer, for these bullets only
+    list: (src) => (/^ {0,3}(?:[*-]|\d{1,9}\.)[ \t]/.test(src) ? false : undefined), // false: the usual list tokenizer, for these lists only
     escape: none,
     tag: none,
     link: none,
