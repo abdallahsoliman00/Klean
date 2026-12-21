@@ -1,12 +1,13 @@
 /* The composer's text marked up as it is typed: `inline code`, **bold**, *italics* and _italics_, and lines starting
-   "* " or "- " as bullets, the same markdown a sent message shows (lib/markdown.ts). The marks stay in the text, so
+   "* " or "- " as bullets and "1. " as numbered items, the same markdown a sent message shows (lib/markdown.ts). The marks stay in the text, so
    the HTML's text is always exactly the text typed: offsets into one are offsets into the other. Each mark carries
    the span it belongs to (data-from, data-to: offsets into the text), so the field can show a span's marks only while
    the caret is at it (components/Composer/EditableField.tsx). */
 
 const escapeHtml = (t: string) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 
-const BULLET = /^( {0,3})([*-]) /;
+// a list item's marker: its indent, then a bullet (* or -) or a number ("1.")
+const LIST = /^( {0,3})(?:([*-])|(\d{1,9})\.) /;
 const CODE = /`[^`]+`/g;
 const STRONG = /\*\*([^\s*](?:.*?[^\s*])?)\*\*/g;
 const EM_STAR = /(?<!\*)\*([^\s*](?:.*?[^\s*])?)\*(?!\*)/g;
@@ -38,11 +39,12 @@ export function markText(value: string): string {
 
 /** A line, `at` its offset into the text. */
 function markLine(line: string, at: number): string {
-  const bullet = BULLET.exec(line);
-  if (!bullet) return markInline(line, at);
-  const indent = bullet[1];
-  const rest = indent.length + 1;
-  return escapeHtml(indent) + `<span class="md-bullet">${bullet[2]}</span>` + markInline(line.slice(rest), at + rest);
+  const item = LIST.exec(line);
+  if (!item) return markInline(line, at);
+  const [marker, indent, bullet] = item;
+  const rest = marker.length - 1; // the space after the marker stays plain text
+  const html = bullet ? `<span class="md-bullet">${bullet}</span>` : `<span class="md-number">${line.slice(indent.length, rest)}</span>`;
+  return escapeHtml(indent) + html + markInline(line.slice(rest), at + rest);
 }
 
 /** A line: its code spans as they are, and bold and italics in the text between them. */
@@ -96,19 +98,24 @@ function markEmphasis(text: string, at: number): string {
 
 const lineStart = (value: string, at: number) => value.lastIndexOf('\n', at - 1) + 1;
 
-/** A new line was typed just before `caret`: after a bullet the new line is a bullet too, and on an empty bullet the
-    bullet goes instead, ending the list. The new value and caret, or null when the line was no bullet. */
-export function continueBullet(value: string, caret: number): [string, number] | null {
+/** The marker that starts the next item after `item` (a LIST match): the same bullet, or the next number. */
+const nextMarker = ([marker, indent, bullet, n]: RegExpExecArray) => (bullet ? marker : `${indent}${Number(n) + 1}. `);
+
+/** A new line was typed just before `caret`: after a list item the new line is the next item (the same bullet, or
+    the next number), and on an empty item its marker goes instead, ending the list. The new value and caret, or null
+    when the line was no list item. */
+export function continueList(value: string, caret: number): [string, number] | null {
   const start = lineStart(value, caret - 1);
   const line = value.slice(start, caret - 1);
-  const bullet = BULLET.exec(line)?.[0];
-  if (!bullet) return null;
-  if (line === bullet) return [value.slice(0, start) + value.slice(caret), start];
-  return [value.slice(0, caret) + bullet + value.slice(caret), caret + bullet.length];
+  const item = LIST.exec(line);
+  if (!item) return null;
+  if (line === item[0]) return [value.slice(0, start) + value.slice(caret), start];
+  const next = nextMarker(item);
+  return [value.slice(0, caret) + next + value.slice(caret), caret + next.length];
 }
 
-/** Where the bullet ending at `caret` starts (so one Backspace takes it away), or null when none ends there. */
-export function bulletBefore(value: string, caret: number): number | null {
+/** Where the list marker ending at `caret` starts (so one Backspace takes it away), or null when none ends there. */
+export function markerBefore(value: string, caret: number): number | null {
   const start = lineStart(value, caret);
-  return BULLET.exec(value.slice(start, caret))?.[0].length === caret - start ? start : null;
+  return LIST.exec(value.slice(start, caret))?.[0].length === caret - start ? start : null;
 }

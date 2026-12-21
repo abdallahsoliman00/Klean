@@ -10,7 +10,7 @@
 .bubble{font-family:var(--prompt);background:var(--user);padding:10px 15px;border-radius:18px 18px 6px 18px;max-width:82%;white-space:pre-wrap;word-wrap:break-word;line-height:1.55;font-size:14.5px}
 .bubble.rich{white-space:normal} /* the message's own markdown (lib/markdown.ts): it keeps its line breaks itself */
 .rich>*{margin:0 0 .6em}.rich>:last-child{margin-bottom:0}
-.rich ul{padding-left:1.3em}
+.rich ul,.rich ol{padding-left:1.3em}
 .rich li::marker{color:var(--faint)}
 .rich strong{font-weight:600}
 .msg.user .tools{justify-content:flex-end}
