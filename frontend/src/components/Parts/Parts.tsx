@@ -13,7 +13,7 @@ export function Parts({ message }: { message: Message }) {
   );
 }
 
-/** The parts, with each run of sandbox calls folded into one group. A group is keyed by its first call, so it keeps
+/** The parts, with each run of sandbox calls or of web searches folded into one group. A group is keyed by its first call, so it keeps
     whether it is open while more calls join it. `caretAt` is the part that shows the streaming caret. */
 export function PartItems({ parts, streaming, caretAt }: { parts: Part[]; streaming?: boolean; caretAt?: number }) {
   return groupParts(parts).map((item) =>

@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { callFailed, groupLabel, newestVersions, runningLabel } from '../../lib/toolGroups';
+import { callFailed, groupLabel, isWebGroup, newestVersions, runningLabel } from '../../lib/toolGroups';
 import type { ToolPart } from '../../types';
-import { EyeIcon, SpinnerIcon, TerminalIcon } from '../common/icons';
+import { EyeIcon, PageIcon, SearchIcon, SpinnerIcon, TerminalIcon } from '../common/icons';
 import { OutputChips } from './OutputChips';
 import { ToolCall } from './ToolCall';
 import { ToolRow } from './ToolRow';
 
-/** Sandbox calls that came one after another, folded into one line that sums them up ("Ran 3 commands, looked at a
-    file"), with a chip for each file made. Opening it shows each call's own row. While the reply streams, the line
+/** Calls of one family that came one after another, folded into one line that sums them up ("Ran 3 commands, looked
+    at a file", "Searched the web 4 times, read 2 pages"), with a chip for each file made. Opening it shows each call's own row. While the reply streams, the line
     counts the calls as they finish and says what the running one is doing. */
 export function ToolGroup({ parts }: { parts: ToolPart[] }) {
   const [open, setOpen] = useState(false);
@@ -15,7 +15,7 @@ export function ToolGroup({ parts }: { parts: ToolPart[] }) {
   const failures = parts.filter(callFailed).length;
   const label = groupLabel(parts);
   const made = newestVersions(parts.flatMap((p) => (p.status ? (p.result?.artifacts ?? []) : [])));
-  const icon = active ? <SpinnerIcon /> : parts.some((p) => p.name === 'run_command') ? <TerminalIcon /> : <EyeIcon />;
+  const icon = active ? <SpinnerIcon /> : finishedIcon(parts);
   return (
     <div className={'tool-group' + (open ? ' open' : '')}>
       <ToolRow icon={icon} open={open} onToggle={() => setOpen(!open)}>
@@ -37,4 +37,11 @@ export function ToolGroup({ parts }: { parts: ToolPart[] }) {
       )}
     </div>
   );
+}
+
+/** The group's icon: a terminal or a magnifier when it ran commands or searches, else an eye or a page. */
+function finishedIcon(parts: ToolPart[]) {
+  const did = (name: string) => parts.some((p) => p.name === name);
+  if (isWebGroup(parts)) return did('web_search') ? <SearchIcon /> : <PageIcon />;
+  return did('run_command') ? <TerminalIcon /> : <EyeIcon />;
 }
