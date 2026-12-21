@@ -3,6 +3,7 @@
    page stops following it (another chat is opened), until it is done or stopped. Put one of these words in a message to see
    the matching tool UI (same words as the backend's fake provider, plus a few extras marked *):
      /artifact  /code  /svg  /md*  /report  /update  /ask  /askmany*  /search  /fetch  /fail*  /skill <name>
+     /newskill <name>  /editskill <name>  (with Improve skills on)
      /sheet  /view  /copy  (with Run commands on)
    NOIMAGES makes the model refuse a message with images, and /notools* makes it refuse tools.
    Download PDF answers 501 (no browser to render with), so the PDF is made in the page; in a chat with
@@ -11,7 +12,11 @@ import {
   IMAGE_TYPES, KEYLESS_SEARCH_PROVIDER, MAX_IMAGE_BYTES, MAX_IMAGES_PER_MESSAGE, MAX_FILES_PER_MESSAGE, MOCK_LATENCY, PRESET_NAME_MAX_CHARS, REPORT_KIND, SEARCH_PROVIDERS,
   SKILL_DESCRIPTION_MAX_CHARS, SKILL_INSTRUCTIONS_MAX_CHARS, SKILL_NAME_MAX_CHARS, STATUS_BAD_GATEWAY, STATUS_CONFLICT, STATUS_INVALID, STATUS_NOT_FOUND, STATUS_NOT_IMPLEMENTED,
 } from '../../config';
-import type { Api, AppSettings, ChatConfig, ImageInput, Message, MessageImage, PresetInput, Provider, SendCallbacks, SendResult, Skill, SkillInput, ToolPart } from '../../types';
+import { isSkillChange, skippedPart } from '../../lib/parts';
+import { sameText, textOf } from '../../lib/skills';
+import type {
+  Api, AppSettings, ChatConfig, ImageInput, Message, MessageImage, PresetInput, Provider, SendCallbacks, SendResult, Skill, SkillDecision, SkillInput, SkillVersion, ToolPart,
+} from '../../types';
 import { ApiError } from '../errors';
 import { artifacts, chats, images, olderVersions, presets, providers, skills, uid, type MockChat, type MockProvider } from './data';
 import { createUpload, filePreview, fileUrl, messageUploads, uploadUrl } from './files';
@@ -93,6 +98,46 @@ function checkedSkill<T extends Partial<SkillInput>>(data: T, self?: Skill): T {
   if (description !== undefined && (!description.trim() || description.length > SKILL_DESCRIPTION_MAX_CHARS)) throw invalid(`description must be 1 to ${SKILL_DESCRIPTION_MAX_CHARS} characters.`);
   if (instructions !== undefined && (!instructions.trim() || instructions.length > SKILL_INSTRUCTIONS_MAX_CHARS)) throw invalid(`instructions must be 1 to ${SKILL_INSTRUCTIONS_MAX_CHARS} characters.`);
   return data;
+}
+/** Every version of each skill, newest first. */
+const skillVersions: Record<string, SkillVersion[]> = {};
+const recordVersion = (s: Skill, source: SkillVersion['source']) =>
+  (skillVersions[s.id] ??= []).unshift({ ...textOf(s), version: s.version, source, createdAt: Date.now() });
+for (const s of skills) recordVersion(s, 'user');
+
+function addSkill(data: SkillInput, source: SkillVersion['source']): Skill {
+  const s: Skill = { enabled: true, ...checkedSkill(data), id: uid(), version: 1 };
+  skills.push(s);
+  recordVersion(s, source);
+  return s;
+}
+/** Changes a skill; a new name, description or instructions make a new version. */
+function changeSkill(s: Skill, patch: Partial<SkillInput>, source: SkillVersion['source']): Skill {
+  const before = textOf(s);
+  Object.assign(s, checkedSkill(patch, s));
+  if (!sameText(before, s)) {
+    s.version++;
+    recordVersion(s, source);
+  }
+  return s;
+}
+/** Closes a waiting create_skill or edit_skill with the user's decision, saving the change when it was approved. */
+function decideSkillChange(p: ToolPart, approved: boolean): SkillDecision | 'failed' {
+  const r = p.result!;
+  if (!approved) {
+    Object.assign(p, { status: 'done', result: { ...r, decision: 'rejected' } });
+    return 'rejected';
+  }
+  try {
+    const current = skills.find((s) => s.id === r.skillId);
+    if (r.before && (!current || !sameText(current, r.before))) throw new Error('The skill was changed or deleted after this was proposed.');
+    const saved = current ? changeSkill(current, r.after!, 'assistant') : addSkill(r.after!, 'assistant');
+    Object.assign(p, { status: 'done', result: { ...r, decision: 'approved', skillId: saved.id, version: saved.version } });
+    return 'approved';
+  } catch (e) {
+    Object.assign(p, { status: 'error', error: (e as Error).message });
+    return 'failed';
+  }
 }
 /** The backend's checks on a message's images; stores them and returns what the message keeps. */
 function storeImages(list: ImageInput[] = []): MessageImage[] {
@@ -179,7 +224,7 @@ export const mockApi: Api = {
     /* Appends (or edits / regenerates / answers a question) and streams the reply.
        body.editMessageId → replace that user message and drop everything after it
        body.regenerate    → drop the last assistant messages and answer again
-       body.answer        → {callId, text}: closes a pending ask_user and continues in a new message
+       body.answer        → {callId, text} or {callId, approved}: closes a pending ask_user or skill change and continues in a new message
        body.tools         → enabled groups; omitted means all */
     async send(id, body, cb = {}) {
       const { content, providerId, model, editMessageId, regenerate, answer } = body;
@@ -191,16 +236,20 @@ export const mockApi: Api = {
       if (files.length > MAX_FILES_PER_MESSAGE) throw invalid(`A message can have at most ${MAX_FILES_PER_MESSAGE} files.`);
       let prompt = content || '';
       let answered: string | null = null;
+      let decided: SkillDecision | 'failed' | null = null;
       if (answer) {
         let hit: { m: Message; p: ToolPart } | null = null;
         for (const { m, p } of toolParts(c.messages)) if (p.id === answer.callId && p.status === 'pending') hit = { m, p };
         if (!hit) throw new ApiError('That question is no longer waiting for an answer.', STATUS_CONFLICT);
-        Object.assign(hit.p, { status: 'done', result: { answer: answer.text } });
+        if (isSkillChange(hit.p)) decided = decideSkillChange(hit.p, !!answer.approved);
+        else {
+          answered = answer.text ?? '';
+          Object.assign(hit.p, { status: 'done', result: { answer: answered } });
+        }
         await sleep(MOCK_LATENCY.write);
         cb.onAnswered?.({ messageId: hit.m.id, part: structuredClone(hit.p) });
-        answered = answer.text;
       } else {
-        for (const { p } of toolParts(c.messages)) if (p.status === 'pending') Object.assign(p, { status: 'done', result: { answer: '' } });
+        for (const { p } of toolParts(c.messages)) if (p.status === 'pending') Object.assign(p, skippedPart(p));
         if (editMessageId) {
           const cut = c.messages.splice(c.messages.findIndex((m) => m.id === editMessageId));
           attached = cut[0]?.images ?? []; // an edit changes the text only
@@ -237,7 +286,7 @@ export const mockApi: Api = {
         if (prompt.includes('/notools') && (body.tools.length || skills.some((s) => s.enabled)))
           throw new ApiError("This model or provider doesn't appear to support tools. Turn tools off in the composer and send the message again.");
 
-        const parts = await scriptedReply({ chat: c, prompt, images: seen, answered, tools: new Set(body.tools), cb: recorder(run) });
+        const parts = await scriptedReply({ chat: c, prompt, images: seen, answered, decided, tools: new Set(body.tools), cb: recorder(run) });
         const stopped = run.stop.signal.aborted;
         const am: Message = { id: uid(), role: 'assistant', model, content: parts.map((x) => (x.type === 'text' ? x.text : '')).join(''), parts, stopped, createdAt: Date.now() };
         if (parts.length) c.messages.push(am);
@@ -321,16 +370,25 @@ export const mockApi: Api = {
       return structuredClone(skills);
     },
     async create(data) {
-      const s: Skill = { enabled: true, ...checkedSkill(data), id: uid() };
-      skills.push(s);
-      return { ...s };
+      return { ...addSkill(data, 'user') };
     },
     async update(id, patch) {
-      const s = mustSkill(id);
-      return { ...Object.assign(s, checkedSkill(patch, s)) };
+      return { ...changeSkill(mustSkill(id), patch, 'user') };
     },
     async remove(id) {
       skills.splice(skills.indexOf(mustSkill(id)), 1);
+      delete skillVersions[id];
+    },
+    async versions(id) {
+      await sleep(MOCK_LATENCY.read);
+      mustSkill(id);
+      return structuredClone(skillVersions[id]);
+    },
+    async restore(id, version) {
+      const s = mustSkill(id);
+      const v = skillVersions[id].find((x) => x.version === version);
+      if (!v) throw new ApiError('That version of the skill was not found.', STATUS_NOT_FOUND);
+      return { ...changeSkill(s, textOf(v), 'user') };
     },
   },
   update: {

@@ -30,10 +30,10 @@ export const presets: Preset[] = [
 ];
 
 export const skills: Skill[] = [
-  { id: 'sk1', name: 'weekly-report', enabled: true,
+  { id: 'sk1', name: 'weekly-report', enabled: true, version: 1,
     description: 'Writes the weekly status report. Use when asked for a status update, a weekly summary or what the team shipped.',
     instructions: '# Weekly report\n\n1. Start with what shipped, one line each.\n2. Then what is at risk, and why.\n3. End with what is planned for next week.\n\nKeep it to one page. No adjectives.' },
-  { id: 'sk2', name: 'code-review', enabled: false,
+  { id: 'sk2', name: 'code-review', enabled: false, version: 1,
     description: 'Reviews a diff for bugs first, then clarity. Use when asked to review code or a pull request.',
     instructions: '# Code review\n\nRead the whole change before commenting.\n\n- Bugs and data loss first.\n- Then names and structure.\n- Say what to do, not only what is wrong.' },
 ];

@@ -3,6 +3,8 @@ package server
 import (
 	"net/http"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"klean/backend/internal/config"
@@ -108,7 +110,7 @@ func (s *Server) createSkill(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		return s.db.CreateSkill(sk)
+		return s.db.CreateSkill(sk, config.SkillSourceUser)
 	}()
 	reply(w, http.StatusCreated, sk, err)
 }
@@ -127,7 +129,49 @@ func (s *Server) updateSkill(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		return &sk, s.db.SaveSkill(&sk)
+		return &sk, s.db.SaveSkill(&sk, config.SkillSourceUser)
+	}()
+	reply(w, 200, sk, err)
+}
+
+// skillVersions lists every version of a skill, newest first.
+func (s *Server) skillVersions(w http.ResponseWriter, r *http.Request) {
+	versions, err := s.db.SkillVersions(r.PathValue("id"))
+	if err == nil && len(versions) == 0 {
+		err = orNotFound(nil, "Skill not found.")
+	}
+	reply(w, 200, versions, err)
+}
+
+// restoreSkillVersion makes an older version of a skill its current one,
+// as a new version: the history keeps everything in between.
+func (s *Server) restoreSkillVersion(w http.ResponseWriter, r *http.Request) {
+	sk, err := func() (*store.Skill, error) {
+		id := r.PathValue("id")
+		versions, err := s.db.SkillVersions(id)
+		if err != nil || len(versions) == 0 {
+			return nil, orNotFound(err, "Skill not found.")
+		}
+		want, err := strconv.Atoi(r.PathValue("version"))
+		i := slices.IndexFunc(versions, func(v *store.SkillVersion) bool { return v.Version == want })
+		if err != nil || i < 0 {
+			return nil, orNotFound(nil, "That version of the skill was not found.")
+		}
+		sk, err := s.db.GetSkill(id)
+		if err != nil || sk == nil {
+			return nil, orNotFound(err, "Skill not found.")
+		}
+		v := versions[i]
+		sk.Name, sk.Description, sk.Instructions = v.Name, v.Description, v.Instructions
+		existing, err := s.db.ListSkills()
+		if err != nil {
+			return nil, err
+		}
+		// another skill may have taken its old name since
+		if err := checkSkill(*sk, existing); err != nil {
+			return nil, err
+		}
+		return sk, s.db.SaveSkill(sk, config.SkillSourceUser)
 	}()
 	reply(w, 200, sk, err)
 }

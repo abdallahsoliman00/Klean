@@ -49,3 +49,11 @@ const (
 	ErrorURLChars         = 200
 	ErrorContentTypeChars = 80
 )
+
+// What the user decided about a skill the assistant proposed to create or change.
+const (
+	SkillChangeApproved = "approved"
+	SkillChangeRejected = "rejected"
+	// SkillChangeSkipped: the user sent a new message instead of deciding.
+	SkillChangeSkipped = "skipped"
+)

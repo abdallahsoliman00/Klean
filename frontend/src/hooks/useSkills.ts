@@ -12,6 +12,9 @@ export interface SkillDraft extends Required<SkillInput> {
 
 export const NEW_SKILL: SkillDraft = { id: null, name: '', description: '', instructions: '', enabled: true };
 
+/** A saved skill, opened in the editor. */
+export const draftOf = ({ id, name, description, instructions, enabled }: Skill): SkillDraft => ({ id, name, description, instructions, enabled });
+
 /** The saved skills, loaded on first use, and the one open in the editor. Both are kept while the app
     runs, so leaving the page (or closing Settings) loses nothing that was typed. */
 export function useSkills() {
@@ -24,6 +27,14 @@ export function useSkills() {
     api.skills.list().then(
       (skills) => setState({ status: 'ready', skills }),
       (e: Error) => setState({ status: 'error', error: e.message }),
+    );
+  }, []);
+
+  /** Loads the skills again without showing Loading: the assistant may have added or changed some. A failure keeps what is shown. */
+  const refresh = useCallback(() => {
+    api.skills.list().then(
+      (skills) => setState({ status: 'ready', skills }),
+      () => {},
     );
   }, []);
 
@@ -51,5 +62,12 @@ export function useSkills() {
     change((skills) => skills.filter((s) => s.id !== id));
   };
 
-  return { state, load, save, setEnabled, remove, draft, setDraft };
+  /** Makes an older version of a skill its current one. */
+  const restore = async (id: string, version: number) => {
+    const restored = await api.skills.restore(id, version);
+    change((skills) => skills.map((s) => (s.id === id ? restored : s)));
+    return restored;
+  };
+
+  return { state, load, refresh, save, setEnabled, remove, restore, draft, setDraft };
 }

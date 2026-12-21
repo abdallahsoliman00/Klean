@@ -10,7 +10,8 @@
 //
 // When the request offers tools, a trigger word in the last user message
 // makes it call one: /artifact, /code, /svg, /report, /skill <name>, /update,
-// /ask, /search, /fetch, /run <command>
+// /ask, /search, /fetch, /run <command>, /newskill <name>,
+// /editskill <name> <old> => <new>
 // (see triggers below). Once the call's output comes back it answers in text.
 // /loop and /webloop call a tool on every request and never finish, NOTOOLS
 // rejects any request that carries tools with a 400.
@@ -251,6 +252,17 @@ var triggers = []struct {
 	}},
 	{"/report", "create_report", func(input) map[string]any {
 		return map[string]any{"title": "Quarterly report", "content": demoReport}
+	}},
+	{"/newskill", "create_skill", func(in input) map[string]any {
+		name := strings.Fields(after(in.lastUser, "/newskill", "weekly-report"))[0]
+		return map[string]any{"name": name, "description": "Writes the weekly status report.",
+			"instructions": "# Weekly report\n\n1. Start with what shipped.\n2. Then what is at risk.\n"}
+	}},
+	{"/editskill", "edit_skill", func(in input) map[string]any {
+		// "/editskill <name> <old> => <new>" replaces <old> in the skill's instructions.
+		name, change, _ := strings.Cut(after(in.lastUser, "/editskill", "missing"), " ")
+		old, repl, _ := strings.Cut(change, " => ")
+		return map[string]any{"name": name, "edits": []map[string]any{{"old_text": old, "new_text": repl}}}
 	}},
 	{"/skill", "use_skill", func(in input) map[string]any {
 		return map[string]any{"name": strings.Fields(after(in.lastUser, "/skill", "missing"))[0]}

@@ -79,7 +79,7 @@ replaced without losing anything:
 
 ## Tools
 
-The model can call tools while it answers. The composer switches four groups on and off:
+The model can call tools while it answers. The composer switches five groups on and off:
 
 | Group | Tool | What it does |
 |---|---|---|
@@ -93,8 +93,20 @@ The model can call tools while it answers. The composer switches four groups on 
 | `sandbox` | `run_command` | Runs a shell command in the chat's own Linux machine; files it writes to `outputs/` become artifacts |
 | | `view_file` | Shows the model an image or up to five PDF pages from the machine, to check what it made |
 | | `copy_artifact` | Copies an artifact (any version) into the machine, to work on with commands |
+| `skills` | `create_skill` | Suggests a new skill, shown in the chat for you to save or reject |
+| | `edit_skill` | Suggests a change to one of your enabled skills (instructions, description or name), shown as a diff to approve or reject |
 
 `use_skill` is offered whenever you have enabled skills (Settings → Skills): instructions you saved for a kind of task.
+
+With **Improve skills** on, the model suggests a skill when you correct how it does a task a skill covers, or when a
+workflow is clearly worth keeping. Nothing is saved until you approve it; sending a message instead leaves it unsaved.
+Every saved change is a new version of the skill:
+
+- **Revert** on a saved change in the chat takes the skill back to before it (a new skill is deleted).
+- **Version history** under a skill in Settings shows every version, who saved it and what it changed, and restores any
+  of them as a new version.
+- **Export** (in the editor, or the download icon on a skill in the list) saves the skill as a SKILL.md that
+  **Import SKILL.md** reads back.
 
 - Every change to an artifact is a new version. Older ones stay in the panel's tabs, and the library (below **New chat**)
   lists the artifacts of every chat.

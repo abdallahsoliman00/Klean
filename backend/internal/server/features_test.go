@@ -329,7 +329,7 @@ func TestSkillCRUD(t *testing.T) {
 	e := setup(t)
 	var raw map[string]any
 	body := map[string]any{"name": " tone ", "description": " How to write to customers. ", "instructions": "Be warm.\n"}
-	if code := e.do("POST", "/skills", body, &raw); code != 201 || keys(raw) != "description,enabled,id,instructions,name" {
+	if code := e.do("POST", "/skills", body, &raw); code != 201 || keys(raw) != "description,enabled,id,instructions,name,version" {
 		t.Fatalf("create: %d %v", code, raw)
 	}
 	tone := as[skill](t, raw)

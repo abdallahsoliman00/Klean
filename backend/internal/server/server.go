@@ -112,6 +112,8 @@ func New(db *store.DB, static fs.FS, corsOrigins string, opts ...Option) *Server
 	mux.HandleFunc("POST /api/skills", s.createSkill)
 	mux.HandleFunc("PATCH /api/skills/{id}", s.updateSkill)
 	mux.HandleFunc("DELETE /api/skills/{id}", s.deleteSkill)
+	mux.HandleFunc("GET /api/skills/{id}/versions", s.skillVersions)
+	mux.HandleFunc("POST /api/skills/{id}/versions/{version}/restore", s.restoreSkillVersion)
 	mux.HandleFunc("GET /api/settings", s.getSettings)
 	mux.HandleFunc("PATCH /api/settings", s.updateSettings)
 	mux.HandleFunc("GET /api/update", s.checkUpdate)

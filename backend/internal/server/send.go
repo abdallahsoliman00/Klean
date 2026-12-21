@@ -33,11 +33,15 @@ type sendBody struct {
 	// Tools lists the enabled tool groups. Omitted means all of them; an
 	// empty list sends no tools to the provider.
 	Tools *[]string `json:"tools"`
-	// Answer replies to a pending ask_user call instead of sending a message.
-	Answer *struct {
-		CallID string `json:"callId"`
-		Text   string `json:"text"`
-	} `json:"answer"`
+	// Answer replies to a waiting call instead of sending a message: Text
+	// answers an ask_user question, Approved decides a skill change.
+	Answer *answerBody `json:"answer"`
+}
+
+type answerBody struct {
+	CallID   string `json:"callId"`
+	Text     string `json:"text"`
+	Approved bool   `json:"approved"`
 }
 
 // answered is the `answered` event: an earlier message's question, now closed.
@@ -64,7 +68,7 @@ func toolGroups(requested *[]string) ([]string, error) {
 	}
 	for _, g := range *requested {
 		if !tools.ValidGroup(g) {
-			return nil, errorf(http.StatusUnprocessableEntity, "tools may only contain artifacts, ask, web and sandbox.")
+			return nil, errorf(http.StatusUnprocessableEntity, "tools may only contain %s.", strings.Join(tools.AllGroups, ", "))
 		}
 	}
 	return *requested, nil
@@ -102,7 +106,7 @@ func (s *Server) prepareSend(chatID string, body sendBody) (*prepared, error) {
 
 	out := &prepared{skills: skills, window: chat.ContextWindow}
 	if body.Answer != nil {
-		if out.answered, err = s.answerQuestion(chatID, body.Answer.CallID, body.Answer.Text); err != nil {
+		if out.answered, err = s.answerQuestion(chatID, *body.Answer); err != nil {
 			return nil, err
 		}
 	} else if out.userMsg, err = s.addUserMessage(chatID, body); err != nil {
@@ -233,21 +237,28 @@ func (s *Server) editMessage(chatID, messageID, content string) (*store.Message,
 
 const skippedOutput = "The user did not answer this question and sent a new message instead."
 
-// answerQuestion closes the pending ask_user call with the user's answer.
-func (s *Server) answerQuestion(chatID, callID, text string) (*answered, error) {
+// answerQuestion closes the waiting call with the user's reply: the answer to
+// an ask_user question, or the decision on a skill change.
+func (s *Server) answerQuestion(chatID string, ans answerBody) (*answered, error) {
 	history, err := s.db.Messages(chatID)
 	if err != nil {
 		return nil, err
 	}
-	text = strings.TrimSpace(text)
 	for i := len(history) - 1; i >= 0; i-- {
 		m := history[i]
 		for j := range m.Parts {
 			p := &m.Parts[j]
-			if p.Type != store.PartTool || p.ID != callID || p.Status != store.StatusPending {
+			if p.Type != store.PartTool || p.ID != ans.CallID || p.Status != store.StatusPending {
 				continue
 			}
-			closeQuestion(p, text)
+			if tools.IsSkillChange(p.Name) {
+				err = s.decideSkillChange(p, ans.Approved)
+			} else {
+				closeQuestion(p, strings.TrimSpace(ans.Text))
+			}
+			if err != nil {
+				return nil, err
+			}
 			if err := s.db.SetMessageParts(m.ID, m.Parts); err != nil {
 				return nil, err
 			}
@@ -267,8 +278,9 @@ func closeQuestion(p *store.Part, answer string) {
 	}
 }
 
-// skipPendingQuestions closes any question still open: the user moved on
-// without answering, and a call must have an output before it can be replayed.
+// skipPendingQuestions closes any call still waiting, question or skill
+// change: the user moved on without replying, and a call must have an output
+// before it can be replayed.
 func (s *Server) skipPendingQuestions(chatID string) error {
 	history, err := s.db.Messages(chatID)
 	if err != nil {
@@ -277,10 +289,18 @@ func (s *Server) skipPendingQuestions(chatID string) error {
 	for _, m := range history {
 		changed := false
 		for j := range m.Parts {
-			if p := &m.Parts[j]; p.Type == store.PartTool && p.Status == store.StatusPending {
-				closeQuestion(p, "")
-				changed = true
+			p := &m.Parts[j]
+			if p.Type != store.PartTool || p.Status != store.StatusPending {
+				continue
 			}
+			if tools.IsSkillChange(p.Name) {
+				if err := closeSkillChange(p, config.SkillChangeSkipped, nil); err != nil {
+					return err
+				}
+			} else {
+				closeQuestion(p, "")
+			}
+			changed = true
 		}
 		if changed {
 			if err := s.db.SetMessageParts(m.ID, m.Parts); err != nil {
@@ -426,7 +446,7 @@ type turn struct {
 	parts   []store.Part    // finished parts, in order
 	text    strings.Builder // text streamed since the last finished part
 	started map[string]bool // calls already announced with tool_start
-	asked   bool            // an ask_user call is waiting; the turn ends
+	waiting bool            // a call waits for the user (see await); the turn ends
 	// images a call showed the model (view_file), by call id: sent with its
 	// output during this reply, and not saved
 	images map[string][]prompt.Image
@@ -510,7 +530,7 @@ func (t *turn) run(ctx context.Context, prep *prepared) error {
 			turn.Call.Images = t.images[part.ID]
 			current = append(current, turn)
 		}
-		if t.asked {
+		if t.waiting {
 			return nil
 		}
 	}

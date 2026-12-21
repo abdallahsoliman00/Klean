@@ -313,3 +313,33 @@ func TestUploadsAndOutputVersions(t *testing.T) {
 		t.Fatalf("output map after delete: %q", id)
 	}
 }
+
+// Skills saved before version history get their current state as version 1.
+func TestOldSkillsGetAFirstVersion(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	raw, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.Exec(`CREATE TABLE skills (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		description TEXT NOT NULL, instructions TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL);
+		INSERT INTO skills VALUES ('s1', 'tone', 'd', 'Be warm.', 1, 1);`); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+	for i := 0; i < 2; i++ {
+		db, err := Open(path)
+		if err != nil {
+			t.Fatalf("open %d: %v", i, err)
+		}
+		sk, err := db.GetSkill("s1")
+		if err != nil || sk.Version != 1 {
+			t.Fatalf("open %d: skill: %+v, %v", i, sk, err)
+		}
+		versions, err := db.SkillVersions("s1")
+		if err != nil || len(versions) != 1 || versions[0].Instructions != "Be warm." || versions[0].Source != "user" {
+			t.Fatalf("open %d: versions: %+v, %v", i, versions, err)
+		}
+		db.Close()
+	}
+}

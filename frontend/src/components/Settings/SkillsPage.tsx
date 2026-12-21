@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { SKILL_FILE_ACCEPT } from '../../config';
-import { NEW_SKILL, type useSkills } from '../../hooks/useSkills';
-import { readSkillFile } from '../../lib/skills';
-import { getStore } from '../../store';
+import { draftOf, NEW_SKILL, type useSkills } from '../../hooks/useSkills';
+import { exportSkill, readSkillFile } from '../../lib/skills';
+import { getStore, useStore } from '../../store';
 import type { Skill } from '../../types';
-import { PlusIcon, UploadIcon } from '../common/icons';
+import { DownloadIcon, PlusIcon, UploadIcon } from '../common/icons';
 import { SettingsLayout } from './SettingsLayout';
 import { SkillEditor } from './SkillEditor';
 
@@ -13,12 +13,20 @@ const hasFiles = (e: React.DragEvent) => e.dataTransfer.types.includes('Files');
 
 /** The saved skills, each with a switch; create one, import a SKILL.md (button, or drop it on the page), edit, delete. */
 export function SkillsPage(skills: ReturnType<typeof useSkills>) {
-  const { state, load, draft, setDraft, setEnabled } = skills;
+  const { state, load, refresh, draft, setDraft, setEnabled } = skills;
   const picker = useRef<HTMLInputElement>(null);
   const [dropping, setDropping] = useState(false);
+  const open = useStore((s) => s.overlay === 'settings');
+  const ready = state.status === 'ready';
+  const wasOpen = useRef(false);
   useEffect(() => {
     if (state.status === 'idle') load();
   }, [state.status, load]);
+  // The assistant may have added or changed skills since they were loaded: look again each time the page is shown.
+  useEffect(() => {
+    if (open && !wasOpen.current && ready) refresh();
+    wasOpen.current = open;
+  }, [open, ready, refresh]);
 
   if (state.status === 'error') {
     return (
@@ -91,7 +99,7 @@ export function SkillsPage(skills: ReturnType<typeof useSkills>) {
             <p className="sub skills-intro">The assistant sees the name and description of each skill that is on, and reads its instructions when a task calls for them.</p>
             <ul className="skill-list">
               {list.map((s) => (
-                <SkillRow key={s.id} skill={s} onOpen={() => setDraft({ ...s })} onToggle={() => setEnabled(s, !s.enabled)} />
+                <SkillRow key={s.id} skill={s} onOpen={() => setDraft(draftOf(s))} onToggle={() => setEnabled(s, !s.enabled)} />
               ))}
             </ul>
             <p className="sub skills-hint">To add one from a file, drop a SKILL.md anywhere on this page.</p>
@@ -121,6 +129,9 @@ function SkillRow({ skill: s, onOpen, onToggle }: { skill: Skill; onOpen: () => 
       <button type="button" className="skill-open" title="Edit this skill" onClick={onOpen}>
         <b>{s.name}</b>
         <span>{s.description}</span>
+      </button>
+      <button type="button" className="skill-export" title="Export as a SKILL.md file" aria-label={`Export ${s.name}`} onClick={() => exportSkill(s)}>
+        <DownloadIcon />
       </button>
       <button type="button" className="skill-switch" role="switch" aria-checked={s.enabled} aria-label={`Use ${s.name}`} title={s.enabled ? 'On: the assistant can use it' : 'Off'} onClick={onToggle}>
         <span className="switch" />

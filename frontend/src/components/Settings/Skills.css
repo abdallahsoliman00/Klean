@@ -32,3 +32,21 @@
 .skill-form .textarea.short{min-height:0}
 .skill-form .textarea.tall{min-height:220px;line-height:1.6;tab-size:2}
 .skill-source{margin:0 0 18px;padding:9px 12px;border-radius:10px;background:var(--accent-soft);color:var(--ink);font-size:13px;max-width:560px}
+/* export button on a row of the list */
+.skill-export{flex-shrink:0;display:grid;place-items:center;padding:0 8px;border-radius:9px;color:var(--muted);opacity:0;transition:opacity .12s,color .12s}
+.skill-row:hover .skill-export,.skill-export:focus-visible{opacity:1}
+.skill-export:hover{color:var(--ink)}
+/* version history, under the editor */
+.skill-history{max-width:560px;margin-top:22px;padding-top:14px;border-top:1px solid var(--line-soft)}
+.sh-toggle{display:inline-flex;align-items:center;gap:6px;font-weight:500;color:var(--muted)}
+.sh-toggle:hover{color:var(--ink)}
+.sh-caret{transition:transform .18s var(--ease)}
+.sh-toggle[aria-expanded="true"] .sh-caret{transform:rotate(180deg)}
+.skill-history>.sub{margin:10px 0 0}
+.sh-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.sh-row{display:grid;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.sh-line{display:flex;align-items:center;gap:8px}
+.sh-what{flex:1;min-width:0;display:grid;gap:1px;line-height:1.4}
+.sh-what b{font-weight:500;font-size:13px}
+.sh-what span{font-size:12.5px;color:var(--faint)}
+.sh-current{font-size:11.5px;padding:1px 7px;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-weight:500}

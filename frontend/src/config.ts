@@ -36,6 +36,8 @@ export const ENDPOINTS = {
   image: (id: string) => `/images/${id}`,
   skills: '/skills',
   skill: (id: string) => `/skills/${id}`,
+  skillVersions: (id: string) => `/skills/${id}/versions`,
+  skillRestore: (id: string, version: number) => `/skills/${id}/versions/${version}/restore`,
   settings: '/settings',
   presets: '/presets',
   preset: (id: string) => `/presets/${id}`,
@@ -255,6 +257,13 @@ export const SKILL_INSTRUCTIONS_MAX_CHARS = 100000;
 export const SKILL_COUNT_FROM_SHARE = 0.8;
 export const SKILL_FILE_MAX_BYTES = 1024 * 1024;
 export const SKILL_FILE_ACCEPT = '.md,.markdown,text/markdown';
+/** Comparing two versions of a skill line by line: past this many line pairs, the changed stretch is shown as all
+    removed then all added rather than worked out. */
+export const DIFF_MAX_CELLS = 4_000_000;
+/** Unchanged lines shown around each change; longer unchanged stretches fold into one line. */
+export const DIFF_CONTEXT_LINES = 2;
+/** The name a skill is exported under, a SKILL.md the importer reads back. */
+export const skillFileName = (name: string) => `${name}.md`;
 
 /** How the backend's advice for a model without tool support reads. When it comes back although the
     composer's tools are off, the tool in the request was use_skill, and the reply error says so. */
@@ -267,13 +276,17 @@ export const PENDING_MESSAGE_ID = 'tmp';
 
 /* ---------- tools and search ---------- */
 
-export type ToolGroup = 'artifacts' | 'ask' | 'web' | 'sandbox';
+export type ToolGroup = 'artifacts' | 'ask' | 'web' | 'sandbox' | 'skills';
 export const TOOL_GROUPS: readonly { key: ToolGroup; name: string; sub: string }[] = [
   { key: 'artifacts', name: 'Artifacts', sub: 'Pages, documents and code that open beside the chat' },
   { key: 'ask', name: 'Ask questions', sub: 'Let the model check with you instead of guessing' },
   { key: 'web', name: 'Web search', sub: 'Search the web and read pages' },
   { key: 'sandbox', name: 'Run commands', sub: 'A Linux machine for each chat that can read and make files' },
+  { key: 'skills', name: 'Improve skills', sub: 'Suggest new skills and changes to yours, for you to approve' },
 ];
+
+/** The tools that propose a change to the user's skills, which waits for the user to approve it. */
+export const SKILL_CHANGE_TOOLS: readonly string[] = ['create_skill', 'edit_skill'];
 
 /* ---------- run_command's machines (api/sandbox.ts) ---------- */
 

@@ -93,6 +93,8 @@ export const httpApi: Api = {
     create: (data) => req('POST', ENDPOINTS.skills, data),
     update: (id, patch) => req('PATCH', ENDPOINTS.skill(id), patch),
     remove: (id) => req('DELETE', ENDPOINTS.skill(id)),
+    versions: (id) => req('GET', ENDPOINTS.skillVersions(id)),
+    restore: (id, version) => req('POST', ENDPOINTS.skillRestore(id, version)),
   },
   // the desktop app updates itself; the single executable is updated by the backend
   update: inDesktopApp

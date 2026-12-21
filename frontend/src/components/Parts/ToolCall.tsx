@@ -7,6 +7,7 @@ import { CommandCall } from './CommandCall';
 import { CopyCall } from './CopyCall';
 import { FetchCall } from './FetchCall';
 import { SearchCall } from './SearchCall';
+import { SkillChangeCard } from './SkillChangeCard';
 import { ToolRow } from './ToolRow';
 
 const FAILURES: Record<string, string> = {
@@ -16,6 +17,8 @@ const FAILURES: Record<string, string> = {
   edit_artifact: 'Couldn’t edit the artifact',
   create_report: 'Couldn’t write the report',
   use_skill: 'Couldn’t load the skill',
+  create_skill: 'Couldn’t suggest the skill',
+  edit_skill: 'Couldn’t suggest the change to the skill',
   ask_user: 'Couldn’t ask the question',
   run_command: 'Couldn’t run the command',
   view_file: 'Couldn’t look at the file',
@@ -64,6 +67,9 @@ export function ToolCall({ part: p }: { part: ToolPart }) {
         </ToolRow>
       );
     }
+    case 'create_skill':
+    case 'edit_skill':
+      return <SkillChangeCard part={p} running={running} />;
     case 'ask_user':
       return running ? (
         <ToolRow icon={<SpinnerIcon />}>

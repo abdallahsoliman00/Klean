@@ -23,6 +23,8 @@ const (
 	RunCommand     = "run_command"
 	ViewFile       = "view_file"
 	CopyArtifact   = "copy_artifact"
+	CreateSkill    = "create_skill"
+	EditSkill      = "edit_skill"
 	// UseSkill is offered whenever the user has enabled skills, whatever the groups.
 	UseSkill = "use_skill"
 )
@@ -33,10 +35,11 @@ const (
 	GroupAsk       = "ask"
 	GroupWeb       = "web"
 	GroupSandbox   = "sandbox"
+	GroupSkills    = "skills"
 )
 
 // AllGroups is the default when a request doesn't say which groups it wants.
-var AllGroups = []string{GroupArtifacts, GroupAsk, GroupWeb, GroupSandbox}
+var AllGroups = []string{GroupArtifacts, GroupAsk, GroupWeb, GroupSandbox, GroupSkills}
 
 // ArtifactKinds are the values create_artifact accepts for kind.
 var ArtifactKinds = []string{"html", "svg", "markdown", "code"}
@@ -49,6 +52,10 @@ func ValidGroup(g string) bool { return has(AllGroups, g) }
 
 // IsWeb reports whether name is one of the tools that reach the web.
 func IsWeb(name string) bool { return name == WebSearch || name == FetchPage }
+
+// IsSkillChange reports whether name is one of the tools that propose a
+// change to the user's skills, which waits for the user to approve it.
+func IsSkillChange(name string) bool { return name == CreateSkill || name == EditSkill }
 
 type obj = map[string]any
 
@@ -212,6 +219,41 @@ var defs = map[string][]llm.Tool{
 			}),
 		},
 	},
+	GroupSkills: {
+		{
+			Name: CreateSkill,
+			Description: "Propose a new skill: instructions for a kind of task that you will load with use_skill in later " +
+				"chats. The user sees the proposal and approves or rejects it; your turn ends until they do, and the " +
+				"result says which. Write instructions that stand on their own, as a guide you would follow next time.",
+			Parameters: object([]string{"name", "description", "instructions"}, obj{
+				"name": str(fmt.Sprintf("Lowercase letters, digits and hyphens, at most %d characters (for example "+
+					"weekly-report). Must not be the name of an existing skill.", config.SkillNameMaxChars)),
+				"description": str("One or two sentences: what the skill does and when to use it. This is all you will " +
+					"see of the skill until you load it."),
+				"instructions": str("The skill's full instructions, in Markdown."),
+			}),
+		},
+		{
+			Name: EditSkill,
+			Description: "Propose a change to one of the user's enabled skills. Load it with use_skill first, so you " +
+				"know its current instructions. Replace exact passages of the instructions as edit_artifact does: each " +
+				"old_text must be copied exactly and appear only once. You may also give a new description or name. " +
+				"The user sees the change and approves or rejects it; your turn ends until they do.",
+			Parameters: object([]string{"name"}, obj{
+				"name": str("The skill's current name, exactly as listed."),
+				"edits": obj{
+					"type":        "array",
+					"description": "Replacements in the instructions, applied in order. Leave out to keep them.",
+					"items": object([]string{"old_text", "new_text"}, obj{
+						"old_text": str("A passage of the current instructions, exactly as it is, that occurs only once."),
+						"new_text": str("The text that replaces it. Empty to delete the passage."),
+					}),
+				},
+				"description": str("A new description. Leave out to keep the current one."),
+				"new_name":    str("A new name. Leave out to keep the current one."),
+			}),
+		},
+	},
 }
 
 // Defs returns the tools of the enabled groups, in a fixed order.
@@ -252,6 +294,11 @@ var guidance = map[string]string{
 		"don't also paste their content into your reply. To point to one, link its path, e.g. " +
 		"[the report](" + config.OutputsDir + "/report.docx): the link opens it. The machine is emulated and slow: keep commands short and " +
 		"avoid needless installs.",
+	GroupSkills: "You can improve the user's skills as you work, with their approval. When the user corrects how you " +
+		"do a task that one of their skills covers, or states a lasting preference for it, propose the change with " +
+		"edit_skill. Propose a new skill with create_skill only for a workflow that is clearly reusable: the user " +
+		"asked you to remember it, or you have followed the same detailed steps more than once. Don't propose a " +
+		"skill for a one-off task, and don't propose again a change the user rejected.",
 }
 
 // Guidance is appended to the instructions when tools are offered. It returns

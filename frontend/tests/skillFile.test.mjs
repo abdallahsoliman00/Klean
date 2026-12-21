@@ -1,7 +1,7 @@
 // Run with `npm test` (Node strips the types from the .ts it imports).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseSkillFile, slugify } from '../src/lib/skillFile.ts';
+import { parseSkillFile, serializeSkillFile, slugify } from '../src/lib/skillFile.ts';
 
 test('slugify keeps to lowercase letters, digits and hyphens', () => {
   assert.equal(slugify('My Skill'), 'my-skill');
@@ -32,4 +32,13 @@ test('reads folded, literal and continued values, and CRLF files', () => {
 test('a file without frontmatter is all instructions, named after the file', () => {
   assert.deepEqual(parseSkillFile('Just do it.\n', 'Tone Guide.md'), { name: 'tone-guide', description: '', instructions: 'Just do it.' });
   assert.equal(parseSkillFile('--- not frontmatter', 'SKILL.md').name, '');
+});
+
+test('an exported skill reads back as it was', () => {
+  for (const skill of [
+    { name: 'code-review', description: 'Review a diff: bugs "first", then style \\ nits.', instructions: '# Steps\n\n1. Read it.' },
+    { name: 'tone', description: 'Two lines:\nhow to write.', instructions: 'Be warm.' },
+  ]) {
+    assert.deepEqual(parseSkillFile(serializeSkillFile(skill), 'whatever.md'), skill);
+  }
 });
