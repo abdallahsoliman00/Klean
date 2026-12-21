@@ -1,27 +1,34 @@
-/* Sandbox calls that follow one another (commands run, files looked at) fold into one row that sums them up, so a
-   long stretch of work doesn't push the reply's prose out of view. */
+/* Calls of one family that follow one another (sandbox work: commands run, files looked at; web research: searches
+   run, pages read) fold into one row that sums them up, so a long stretch of work doesn't push the reply's prose out
+   of view. */
 import type { Part, SavedArtifact, ToolPart, ToolResult } from '../types';
+import { domainOf } from './urls.ts';
 
-/** The tools whose calls fold together. */
-const GROUPED = new Set(['run_command', 'view_file']);
+/** The tools whose calls fold together, by family. Only calls of the same family share a group. */
+const FAMILY: Record<string, 'sandbox' | 'web'> = { run_command: 'sandbox', view_file: 'sandbox', web_search: 'web', fetch_page: 'web' };
 
-/** One thing to draw in a message: a part as it is, or a run of two or more sandbox calls. `index` is where it
+/** One thing to draw in a message: a part as it is, or a run of two or more calls of one family. `index` is where it
     starts in the message's parts. */
 export type PartItem = { kind: 'part'; part: Part; index: number } | { kind: 'group'; parts: ToolPart[]; index: number };
 
-const grouped = (p: Part): p is ToolPart => p.type === 'tool' && GROUPED.has(p.name);
+const familyOf = (p: Part) => (p.type === 'tool' ? FAMILY[p.name] : undefined);
+/** Whether the group is web research rather than sandbox work. */
+export const isWebGroup = (parts: ToolPart[]) => familyOf(parts[0]) === 'web';
 /* Blank prose, such as a newline between two calls, isn't drawn, so it doesn't split a run. */
 const blank = (p: Part) => p.type === 'text' && !p.text.trim();
 
-/** The parts with each run of two or more sandbox calls, with nothing but blank prose between them, as one group. */
+/** The parts with each run of two or more calls of one family, with nothing but blank prose between them, as one
+    group. */
 export function groupParts(parts: Part[]): PartItem[] {
   const items: PartItem[] = [];
   let i = 0;
   while (i < parts.length) {
+    const family = familyOf(parts[i]);
+    const inRun = (p: Part) => !!family && familyOf(p) === family;
     const run: ToolPart[] = [];
     let end = i;
-    for (let j = i; j < parts.length && (grouped(parts[j]) || (run.length > 0 && blank(parts[j]))); j++) {
-      if (grouped(parts[j])) {
+    for (let j = i; j < parts.length && (inRun(parts[j]) || (run.length > 0 && blank(parts[j]))); j++) {
+      if (inRun(parts[j])) {
         run.push(parts[j] as ToolPart);
         end = j;
       }
@@ -51,12 +58,23 @@ export const callFailed = (p: ToolPart) => p.status === 'error' || (p.name === '
 
 const counted = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
-/** What the group's finished calls did, like "Ran 4 commands, looked at 2 files". Empty while none has finished. */
+/** How each grouped tool's finished calls are said, given how many there are. */
+const DONE: Record<string, (n: number) => string> = {
+  run_command: (n) => `ran ${counted(n, 'a command', 'commands')}`,
+  view_file: (n) => `looked at ${counted(n, 'a file', 'files')}`,
+  web_search: (n) => `searched the web${n === 1 ? '' : ` ${n} times`}`,
+  fetch_page: (n) => `read ${counted(n, 'a page', 'pages')}`,
+};
+
+/** What the group's finished calls did, like "Ran 4 commands, looked at 2 files" or "Searched the web 3 times, read a
+    page". Empty while none has finished. */
 export function groupLabel(parts: ToolPart[]): string {
   const done = parts.filter((p) => p.status);
-  const commands = done.filter((p) => p.name === 'run_command').length;
-  const looks = done.length - commands;
-  const said = [commands && `ran ${counted(commands, 'a command', 'commands')}`, looks && `looked at ${counted(looks, 'a file', 'files')}`]
+  const said = Object.entries(DONE)
+    .map(([name, say]) => {
+      const n = done.filter((p) => p.name === name).length;
+      return n ? say(n) : '';
+    })
     .filter(Boolean)
     .join(', ');
   return said.charAt(0).toUpperCase() + said.slice(1);
@@ -64,11 +82,18 @@ export function groupLabel(parts: ToolPart[]): string {
 
 /** What a call still running is doing, as its own row says it. */
 export function runningLabel(p: ToolPart): string {
-  if (p.name === 'view_file') {
-    const path = p.result?.path || p.args?.path;
-    return path ? `Looking at ${path}…` : 'Looking at a file…';
+  switch (p.name) {
+    case 'view_file': {
+      const path = p.result?.path || p.args?.path;
+      return path ? `Looking at ${path}…` : 'Looking at a file…';
+    }
+    case 'web_search':
+      return p.args?.query ? `Searching for ${p.args.query}…` : 'Searching the web…';
+    case 'fetch_page':
+      return p.args?.url ? `Reading ${domainOf(p.args.url)}…` : 'Reading a page…';
+    default:
+      return p.args?.command ? 'Running a command…' : 'Writing a command…';
   }
-  return p.args?.command ? 'Running a command…' : 'Writing a command…';
 }
 
 /** Each file once, at the newest version the calls made of it, in the order the files were first made. */
