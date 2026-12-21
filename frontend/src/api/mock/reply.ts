@@ -1,6 +1,7 @@
 /* The mock's replies: plain text, or a scripted tool call when the message has a trigger word. */
 import { MOCK_LATENCY, type ToolGroup } from '../../config';
-import type { Artifact, Part, SendCallbacks, ToolArgs, ToolPart } from '../../types';
+import { textOf } from '../../lib/skills';
+import type { Artifact, Part, SendCallbacks, SkillDecision, ToolArgs, ToolPart } from '../../types';
 import { artifacts, olderVersions, replies, SAMPLE, searchResults, skills, uid, type MockChat } from './data';
 import { SAMPLE_REPORT } from './report';
 import { sampleSheet, saveFile } from './files';
@@ -16,12 +17,14 @@ interface ReplyInput {
   images: number;
   /** The user's answer, when this reply continues after an ask_user question. */
   answered: string | null;
+  /** What the user decided, when this reply continues after a skill change. */
+  decided: SkillDecision | 'failed' | null;
   tools: Set<ToolGroup>;
   cb: SendCallbacks;
 }
 
 /** Streams a reply through the callbacks and returns its parts. Stops quietly when aborted. */
-export async function scriptedReply({ chat, prompt, images, answered, tools, cb }: ReplyInput): Promise<Part[]> {
+export async function scriptedReply({ chat, prompt, images, answered, decided, tools, cb }: ReplyInput): Promise<Part[]> {
   const parts: Part[] = [];
   const alive = () => {
     if (cb.signal?.aborted) throw STOP;
@@ -66,7 +69,15 @@ export async function scriptedReply({ chat, prompt, images, answered, tools, cb 
   const has = (w: string) => new RegExp(w.replace('/', '\\/') + '(?![a-z])').test(prompt);
 
   try {
-    if (answered !== null) {
+    if (decided) {
+      await say(
+        decided === 'approved'
+          ? 'Saved. I’ll use it from now on, and you can revert it from here or from Settings if it doesn’t work out.'
+          : decided === 'failed'
+            ? 'That couldn’t be saved: the skill changed in the meantime. I’ll leave it as it is.'
+            : 'Understood, I’ve left your skills as they are.',
+      );
+    } else if (answered !== null) {
       await say(answered ? `Got it: **${answered}**. I'll go with that.\n\nThat keeps the first version small, and nothing here is hard to change later.` : 'No problem, I’ll pick a sensible default and keep going.');
     } else if (tools.has('artifacts') && has('/artifact')) {
       await say('Here is a small page you can try.\n\n');
@@ -121,6 +132,25 @@ export async function scriptedReply({ chat, prompt, images, answered, tools, cb 
         return { result: { artifactId: a.id, title: a.title, version: a.version, path: `/workspace/artifacts/${name}` } };
       }, 300);
       await say(a ? 'It’s in the sandbox now, ready to work on.' : 'Nothing to copy yet. Try `/sheet` first.');
+    } else if (tools.has('skills') && has('/newskill')) {
+      const after = {
+        name: /\/newskill\s+([\w-]+)/.exec(prompt)?.[1] ?? 'meeting-notes',
+        description: 'Turns rough meeting notes into decisions, owners and dates. Use when asked to tidy up or summarise meeting notes.',
+        instructions: '# Meeting notes\n\n1. List the decisions first.\n2. Then each action, with its owner and date.\n3. Leave out the discussion that led there.',
+      };
+      await say('You’ve asked for this a few times now, so I suggest saving it as a skill.\n\n');
+      await tool('create_skill', after, () => ({ status: 'pending', result: { after } }), 900);
+    } else if (tools.has('skills') && has('/editskill')) {
+      const name = /\/editskill\s+([\w-]+)/.exec(prompt)?.[1] ?? skills.find((s) => s.enabled)?.name ?? 'weekly-report';
+      const s = skills.find((x) => x.name === name && x.enabled);
+      const last = s?.instructions.split('\n').at(-1) ?? '';
+      const edits = [{ old_text: last, new_text: last + ' Use plain words, no jargon.' }];
+      await say('Noted. So I remember next time, here is a change to the skill.\n\n');
+      await tool('edit_skill', { name, edits }, () => {
+        if (!s) throw new Error(`There is no enabled skill called ${name}.`);
+        const before = textOf(s);
+        return { status: 'pending', result: { skillId: s.id, before, after: { ...before, instructions: before.instructions.replace(last, edits[0].new_text) } } };
+      }, 900);
     } else if (has('/skill')) {
       // offered whenever a skill is on, whatever the composer's tools are set to
       const name = /\/skill\s+([\w-]+)/.exec(prompt)?.[1] ?? skills.find((s) => s.enabled)?.name ?? 'weekly-report';

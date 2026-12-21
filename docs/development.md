@@ -112,7 +112,8 @@ Reports are untrusted HTML: they are sanitised with DOMPurify and only shown in 
 ### The mock backend
 
 In `npm run dev:mock`, these words in a message show each tool's UI: `/artifact`, `/code`, `/svg`, `/md`, `/report`,
-`/update`, `/ask`, `/askmany`, `/search`, `/fetch`, `/fail`, `/skill <name>`, and with Run commands on, `/sheet` (a
+`/update`, `/ask`, `/askmany`, `/search`, `/fetch`, `/fail`, `/skill <name>`, with Improve skills on `/newskill <name>`
+and `/editskill <name>`, and with Run commands on, `/sheet` (a
 command that makes a CSV file artifact, or a new version of it), `/view` and `/copy`. `NOIMAGES` makes the model refuse attached
 images and `/notools` makes it refuse tools. In a chat with `/serverpdf`, **Download PDF** returns a PDF as the backend
 would; with `/pdffail` the render fails and falls back to the in-page PDF.
@@ -132,6 +133,8 @@ with the same canned reply, except for these words:
 | `/edit old => new` | Edits the most recent artifact, replacing `old` with `new` |
 | `/ask` | Asks a question with three options |
 | `/skill name` | Loads that skill |
+| `/newskill name` | Suggests a new skill with that name |
+| `/editskill name old => new` | Suggests a change to that skill, replacing `old` with `new` in its instructions |
 | `/search words…` | Searches the web for the words after it |
 | `/fetch URL` | Fetches that URL (`https://example.com/` if none is given) |
 | `/loop` | Calls a tool on every request, to show the round limit |

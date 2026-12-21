@@ -25,10 +25,12 @@ func failTool(format string, a ...any) error { return &toolFailure{msg: fmt.Spri
 
 // outcome is what a tool produced: result for the UI, output for the model.
 type outcome struct {
-	result  any
-	output  string
-	images  []prompt.Image // view_file: shown to the model with the output, and not saved
-	pending bool           // ask_user: no result until the user answers
+	result any
+	output string
+	images []prompt.Image // view_file: shown to the model with the output, and not saved
+	// pending: the call waits for the user (ask_user, or a skill change to
+	// approve). result, if any, is saved with it.
+	pending bool
 }
 
 // runTool carries out one call and returns its finished part. A tool that
@@ -63,6 +65,9 @@ func (t *turn) runTool(ctx context.Context, call llm.ToolCall) (store.Part, erro
 	}
 	if out.pending {
 		part.Status = store.StatusPending
+		if out.result != nil {
+			part.Result, _ = json.Marshal(out.result)
+		}
 		return part, nil
 	}
 	part.Status, part.Output = store.StatusDone, out.output
@@ -107,6 +112,10 @@ func (t *turn) dispatch(ctx context.Context, name string, part *store.Part) (out
 		return t.editArtifact(part.Args)
 	case tools.UseSkill:
 		return t.useSkill(part.Args)
+	case tools.CreateSkill:
+		return t.createSkill(part.Args)
+	case tools.EditSkill:
+		return t.editSkill(part.Args)
 	case tools.AskUser:
 		return t.askUser(part)
 	case tools.WebSearch:
@@ -308,15 +317,11 @@ func (t *turn) useSkill(raw json.RawMessage) (outcome, error) {
 	if err := parseArgs(raw, &args); err != nil {
 		return outcome{}, err
 	}
-	name := strings.TrimSpace(args.Name)
-	var enabled []string
-	for _, sk := range t.skills {
-		if strings.EqualFold(sk.Name, name) {
-			return outcome{result: map[string]string{"name": sk.Name}, output: sk.Instructions}, nil
-		}
-		enabled = append(enabled, sk.Name)
+	sk, err := t.enabledSkill(args.Name)
+	if err != nil {
+		return outcome{}, err
 	}
-	return outcome{}, failTool("There is no enabled skill called %q. The enabled skills are: %s.", name, strings.Join(enabled, ", "))
+	return outcome{result: map[string]string{"name": sk.Name}, output: sk.Instructions}, nil
 }
 
 // ---------------- ask_user ----------------
@@ -343,8 +348,8 @@ func (t *turn) askUser(part *store.Part) (outcome, error) {
 	if args.Question = strings.TrimSpace(args.Question); args.Question == "" {
 		return outcome{}, failTool("question is empty.")
 	}
-	if t.asked {
-		return outcome{}, failTool("Only one question can be asked at a time. Ask this one after the first is answered.")
+	if err := t.await(); err != nil {
+		return outcome{}, err
 	}
 	options := args.Options[:0]
 	for _, o := range args.Options {
@@ -355,8 +360,18 @@ func (t *turn) askUser(part *store.Part) (outcome, error) {
 	}
 	args.Options = options
 	part.Args, _ = json.Marshal(args)
-	t.asked = true
 	return outcome{pending: true}, nil
+}
+
+// await marks the turn as waiting for the user, which ends it after this
+// round. Only one call can wait at a time.
+func (t *turn) await() error {
+	if t.waiting {
+		return failTool("Only one question or skill change can wait for the user at a time. " +
+			"Make this call again after the user has replied to the first.")
+	}
+	t.waiting = true
+	return nil
 }
 
 // ---------------- web ----------------

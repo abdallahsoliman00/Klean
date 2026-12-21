@@ -26,7 +26,9 @@ The UI only talks to the backend through these routes, under `/api`. Errors answ
 | GET/POST | `/api/presets` | list / save (`name`, `providerId`, `model`, `systemPrompt`, `temperature`, `contextWindow`) |
 | PATCH/DELETE | `/api/presets/{id}` | change any of those fields / delete |
 | GET/POST | `/api/skills` | list / add (`name`, `description`, `instructions`, `enabled`) |
-| PATCH/DELETE | `/api/skills/{id}` | change any of those fields / delete |
+| PATCH/DELETE | `/api/skills/{id}` | change any of those fields / delete. A skill carries `version`, which goes up when its name, description or instructions change |
+| GET | `/api/skills/{id}/versions` | every version, newest first: `{version, name, description, instructions, source: "user"\|"assistant", createdAt}` |
+| POST | `/api/skills/{id}/versions/{version}/restore` | make that version current again, as a new version; answers the skill |
 | GET/PATCH | `/api/settings` | `{searchProvider, hasSearchKey, chatDefaults, preferences}`; PATCH takes `searchProvider` (`duckduckgo`, `brave`, `tavily`), `searchKey` (`""` clears it; never returned), `chatDefaults` (`null` clears it) and `preferences`, an object of the UI's own choices merged into the saved ones (a `null` value forgets that key; 64 KB at most) |
 
 ## Sending a message
@@ -40,10 +42,11 @@ The UI only talks to the backend through these routes, under `/api`. Errors answ
 - `editMessageId` to replace a message and everything after it, or `regenerate: true` to replace the last reply. Both
   also delete the artifacts the removed replies created and the versions they added. An edited message keeps its
   images, files and uploads.
-- `tools`: the enabled tool groups, a subset of `["artifacts", "ask", "web", "sandbox"]`. Left out, all are enabled; `[]` sends no
+- `tools`: the enabled tool groups, a subset of `["artifacts", "ask", "web", "sandbox", "skills"]`. Left out, all are enabled; `[]` sends no
   tools.
-- `answer: {callId, text}` to answer a pending `ask_user` question. No user message is created, and the model continues
-  in a new assistant message. Sending an ordinary message instead closes the question as skipped.
+- `answer: {callId, text}` to answer a pending `ask_user` question, or `answer: {callId, approved}` to approve or reject a
+  pending `create_skill` or `edit_skill` change (approving saves it). No user message is created, and the model continues
+  in a new assistant message. Sending an ordinary message instead closes the call as skipped.
 
 A chat that already has a reply running answers 409. Closing the connection doesn't stop the reply: it keeps running
 and is saved, and `/stream` attaches to it again. `/stop` stops it.
@@ -59,7 +62,7 @@ Events, in the order they can occur:
 | `tool_run` | `{id, name, args}` | arguments complete, the tool is running |
 | `artifact` | `{artifact}` | the full artifact after a create, edit or update, or one a command saved, before its `tool_end` |
 | `tool_end` | `{part}` | the finished tool part |
-| `done` | `{message, title}` | the saved reply. If its last part is a pending `ask_user`, it is waiting for you |
+| `done` | `{message, title}` | the saved reply. If its last part is pending (`ask_user`, `create_skill`, `edit_skill`), it is waiting for you |
 | `error` | `{message}` | instead of `done` |
 | `stopped` | `{message}` | instead of `done` when stopped; `null` when nothing had arrived |
 | `title` | `{title}` | after `done`, when a summary title was written for the chat |
@@ -67,7 +70,9 @@ Events, in the order they can occur:
 Assistant messages carry `parts`, the reply in the order it was produced: `{type: "text", text}` and
 `{type: "tool", id, name, args, status: "pending"|"done"|"error", result, error?}`. `content` is the text parts joined.
 `result` is `{artifactId, title, kind, language, version}` for the artifact tools, `{answer}` for `ask_user`,
-`{name}` for `use_skill`, `{query, results: [{title, url, snippet}]}` for `web_search`, `{url, title, chars}` for
+`{name}` for `use_skill`, `{skillId, before, after, decision, version}` for `create_skill` and `edit_skill` (`before`
+and `after` are `{name, description, instructions}`, `before` is absent for a new skill, `decision` is
+`approved`, `rejected` or `skipped` once decided, and `version` is the version an approval saved), `{query, results: [{title, url, snippet}]}` for `web_search`, `{url, title, chars}` for
 `fetch_page`, `{exitCode, signal, timedOut, stdout, stderr, artifacts: [{artifactId, title, version}]}` for
 `run_command`, `{path, pages}` for `view_file` and `{artifactId, title, version, path}` for `copy_artifact`. It is
 `null` while pending and on error.

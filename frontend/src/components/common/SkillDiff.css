@@ -1,0 +1,18 @@
+/* A skill change: new name and description, instructions line by line */
+.sdiff{display:grid;gap:10px;font-family:var(--ui);min-width:0}
+.sd-desc{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.sd-text{margin:0;max-height:280px;overflow:auto;padding:10px 12px;border-radius:10px;background:var(--line-soft);font-family:var(--mono);font-size:12.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.sd-field{margin:0;display:grid;gap:3px;font-size:13px;line-height:1.5}
+p.sd-field{display:block}
+.sd-label{display:block;font-size:11.5px;font-weight:500;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
+.sdiff del{color:var(--danger);text-decoration-color:color-mix(in srgb,var(--danger) 60%,transparent)}
+.sdiff ins{color:var(--ink);text-decoration:none;background:var(--accent-soft);border-radius:4px;padding:0 3px}
+.sd-lines{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 0;font-family:var(--mono);font-size:12.5px;line-height:1.55}
+.sd-line{display:flex;padding:0 12px 0 0;white-space:pre-wrap;word-break:break-word}
+.sd-mark{flex-shrink:0;width:22px;text-align:center;color:var(--faint);user-select:none}
+.sd-line.add{background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.sd-line.add .sd-mark{color:var(--ok)}
+.sd-line.del{background:color-mix(in srgb,var(--danger) 10%,transparent);color:var(--muted)}
+.sd-line.del .sd-mark{color:var(--danger)}
+.sd-line.skip{padding-left:22px;color:var(--faint);font-family:var(--ui);font-size:12px;font-style:italic}
+.sd-same{margin:0;color:var(--faint);font-size:13px}

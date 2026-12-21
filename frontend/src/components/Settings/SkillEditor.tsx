@@ -1,17 +1,19 @@
 import { useRef, useState } from 'react';
 import { SKILL_COUNT_FROM_SHARE, SKILL_DESCRIPTION_MAX_CHARS } from '../../config';
-import type { SkillDraft, useSkills } from '../../hooks/useSkills';
-import { SKILL_FIELDS, skillName, skillProblems, type SkillField } from '../../lib/skills';
+import { draftOf, type SkillDraft, type useSkills } from '../../hooks/useSkills';
+import { exportSkill, SKILL_FIELDS, sameText, skillName, skillProblems, type SkillField } from '../../lib/skills';
 import { getStore } from '../../store';
 import type { Skill } from '../../types';
+import { DownloadIcon } from '../common/icons';
 import { SettingsLayout } from './SettingsLayout';
+import { SkillHistory } from './SkillHistory';
 
-type Props = Pick<ReturnType<typeof useSkills>, 'save' | 'remove' | 'setDraft'> & { draft: SkillDraft; saved: Skill[] };
+type Props = Pick<ReturnType<typeof useSkills>, 'save' | 'remove' | 'restore' | 'setDraft'> & { draft: SkillDraft; saved: Skill[] };
 
 /** Writes or edits one skill. Problems show under their field as soon as there is something to say:
     a name that is taken or a description that is too long straight away, an empty field once it has
     been left or Save was pressed. */
-export function SkillEditor({ draft, saved, save, remove, setDraft }: Props) {
+export function SkillEditor({ draft, saved, save, remove, restore, setDraft }: Props) {
   const [touched, setTouched] = useState<ReadonlySet<SkillField>>(new Set());
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -23,6 +25,7 @@ export function SkillEditor({ draft, saved, save, remove, setDraft }: Props) {
   const set = (patch: Partial<SkillDraft>) => setDraft({ ...draft, ...patch });
   const close = () => setDraft(null);
   const count = draft.description.trim().length;
+  const stored = saved.find((s) => s.id === draft.id);
 
   /** What every field's control needs: its value handlers, and the wiring to its error text. */
   const control = (f: SkillField, clean: (v: string) => string = (v) => v) => ({
@@ -74,9 +77,15 @@ export function SkillEditor({ draft, saved, save, remove, setDraft }: Props) {
         Cancel
       </button>
       {draft.id && (
-        <button className="btn danger push-right" onClick={del}>
-          Delete skill
-        </button>
+        <>
+          <button className="btn push-right" title="Download as a SKILL.md file" onClick={() => exportSkill({ ...draft, name: skillName(draft.name, true) })}>
+            <DownloadIcon />
+            Export
+          </button>
+          <button className="btn danger" onClick={del}>
+            Delete skill
+          </button>
+        </>
       )}
     </>
   );
@@ -111,6 +120,14 @@ export function SkillEditor({ draft, saved, save, remove, setDraft }: Props) {
         </div>
         <button type="submit" hidden />
       </form>
+      {stored && (
+        <SkillHistory
+          skillId={stored.id}
+          dirty={!sameText(draft, stored)}
+          restore={restore}
+          onRestored={(skill) => setDraft(draftOf(skill))}
+        />
+      )}
     </SettingsLayout>
   );
 }

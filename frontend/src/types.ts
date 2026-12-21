@@ -33,6 +33,10 @@ export interface ToolArgs {
   multiple?: boolean;
   options?: { label: string; description?: string }[];
   name?: string;
+  /** create_skill and edit_skill */
+  description?: string;
+  instructions?: string;
+  new_name?: string;
   command?: string;
   /** view_file */
   path?: string;
@@ -73,7 +77,19 @@ export interface ToolResult {
   path?: string;
   /** view_file: how many pages it showed. */
   pages?: number;
+  /** create_skill and edit_skill: the skill changed, or the one created once approved. `version` is the version an
+      approved change saved. */
+  skillId?: string;
+  /** The skill when the change was proposed; none for a new skill. */
+  before?: SkillText;
+  /** The skill as the change leaves it. */
+  after?: SkillText;
+  /** What the user decided; none while the change waits. */
+  decision?: SkillDecision;
 }
+
+/** What the user decided about a skill change the model proposed; "skipped": they sent a message instead. */
+export type SkillDecision = 'approved' | 'rejected' | 'skipped';
 
 /** An artifact a command made, or added a version to. */
 export interface SavedArtifact {
@@ -171,9 +187,21 @@ export interface Skill {
   description: string;
   instructions: string;
   enabled: boolean;
+  /** Goes up each time the name, description or instructions change. */
+  version: number;
 }
 
-export type SkillInput = Omit<Skill, 'id' | 'enabled'> & { enabled?: boolean };
+export type SkillInput = Omit<Skill, 'id' | 'enabled' | 'version'> & { enabled?: boolean };
+
+/** The part of a skill a version records. */
+export type SkillText = Pick<Skill, 'name' | 'description' | 'instructions'>;
+
+/** A skill as it was saved once: by the user (in Settings, or by restoring an older version) or by the assistant. */
+export interface SkillVersion extends SkillText {
+  version: number;
+  source: 'user' | 'assistant';
+  createdAt: number;
+}
 
 export interface ChatSummary extends Partial<ChatSettings> {
   id: string;
@@ -283,7 +311,14 @@ export interface SendBody {
   editMessageId?: string;
   regenerate?: boolean;
   tools: ToolGroup[];
-  answer?: { callId: string; text: string };
+  answer?: Answer;
+}
+
+/** A reply to a call that waits for the user: the text answers an ask_user question, `approved` decides a skill change. */
+export interface Answer {
+  callId: string;
+  text?: string;
+  approved?: boolean;
 }
 
 export interface SendCallbacks {
@@ -370,6 +405,10 @@ export interface Api {
     create(data: SkillInput): Promise<Skill>;
     update(id: string, patch: Partial<SkillInput>): Promise<Skill>;
     remove(id: string): Promise<void>;
+    /** Every version of the skill, newest first. */
+    versions(id: string): Promise<SkillVersion[]>;
+    /** Makes an older version the current one, as a new version. */
+    restore(id: string, version: number): Promise<Skill>;
   };
   update: {
     check(): Promise<UpdateInfo>;

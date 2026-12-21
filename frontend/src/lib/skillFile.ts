@@ -59,3 +59,10 @@ export function parseSkillFile(text: string, filename = ''): SkillFile {
     instructions: (head ? text.slice(head[0].length) : text.replace(/^\uFEFF/, '')).trim(),
   };
 }
+
+/** A skill as a SKILL.md that parseSkillFile reads back: the name and description as frontmatter, then the instructions. */
+export function serializeSkillFile({ name, description, instructions }: SkillFile): string {
+  const lines = description.trim().split(/\r?\n/);
+  const value = lines.length > 1 ? '|\n' + lines.map((l) => '  ' + l).join('\n') : `"${description.trim().replace(/["\\]/g, '\\$&')}"`;
+  return `---\nname: ${name}\ndescription: ${value}\n---\n\n${instructions.trim()}\n`;
+}

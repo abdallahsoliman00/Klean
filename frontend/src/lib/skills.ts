@@ -1,7 +1,8 @@
 /* The rules a skill must meet (the backend checks the same ones), as messages for the editor. */
-import { SKILL_DESCRIPTION_MAX_CHARS, SKILL_FILE_MAX_BYTES, SKILL_INSTRUCTIONS_MAX_CHARS, SKILL_NAME_MAX_CHARS } from '../config';
-import type { Skill, SkillInput } from '../types';
-import { parseSkillFile, slugify, type SkillFile } from './skillFile';
+import { SKILL_DESCRIPTION_MAX_CHARS, SKILL_FILE_MAX_BYTES, SKILL_INSTRUCTIONS_MAX_CHARS, SKILL_NAME_MAX_CHARS, skillFileName } from '../config';
+import { downloadText } from './download';
+import type { Skill, SkillInput, SkillText } from '../types';
+import { parseSkillFile, serializeSkillFile, slugify, type SkillFile } from './skillFile';
 
 /** What the user typed as a name, made valid as they type. */
 export const skillName = (typed: string, done = false) => slugify(typed.slice(0, SKILL_NAME_MAX_CHARS * 2), done).slice(0, SKILL_NAME_MAX_CHARS);
@@ -24,6 +25,15 @@ export function skillProblems(skill: SkillInput, others: Skill[]): Partial<Recor
     problems.instructions = tooLong('instructions', SKILL_INSTRUCTIONS_MAX_CHARS, skill.instructions.length);
   return problems;
 }
+
+/** The part of a skill a version records. */
+export const textOf = ({ name, description, instructions }: SkillText): SkillText => ({ name, description, instructions });
+
+/** Whether two skills have the same name, description and instructions. */
+export const sameText = (a: SkillText, b: SkillText) => a.name === b.name && a.description === b.description && a.instructions === b.instructions;
+
+/** Downloads the skill as a SKILL.md, which Import reads back. */
+export const exportSkill = (skill: SkillText) => downloadText(serializeSkillFile(skill), skillFileName(skill.name));
 
 /** Reads a dropped or picked SKILL.md. Throws a message for the user when it isn't one. */
 export async function readSkillFile(file: File): Promise<SkillFile> {

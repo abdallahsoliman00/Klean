@@ -150,7 +150,21 @@ CREATE TABLE IF NOT EXISTS skills (
     description   TEXT NOT NULL,
     instructions  TEXT NOT NULL,
     enabled       INTEGER NOT NULL DEFAULT 1,
+    version       INTEGER NOT NULL DEFAULT 1,
     created_at    INTEGER NOT NULL
+);
+
+-- Every version a skill has had, the current one included. Switching a skill
+-- on or off makes no version. source is who saved it: user or assistant.
+CREATE TABLE IF NOT EXISTS skill_versions (
+    skill_id      TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+    version       INTEGER NOT NULL,
+    name          TEXT NOT NULL,
+    description   TEXT NOT NULL,
+    instructions  TEXT NOT NULL,
+    source        TEXT NOT NULL,
+    created_at    INTEGER NOT NULL,
+    PRIMARY KEY (skill_id, version)
 );
 `, config.DefaultChatTitle, config.DefaultTemperature, config.DefaultContextWindow)
 
@@ -165,6 +179,7 @@ var addedColumns = []struct{ table, column, decl string }{
 	{"artifact_versions", "file", "TEXT"},
 	// The newest message when the version was saved, like artifacts.after_seq.
 	{"artifact_versions", "after_seq", "INTEGER NOT NULL DEFAULT 0"},
+	{"skills", "version", "INTEGER NOT NULL DEFAULT 1"},
 }
 
 type Provider struct {
@@ -413,7 +428,7 @@ func Open(path string) (*DB, error) {
 func (d *DB) Close() error { return d.sql.Close() }
 
 // migrate adds the columns an older database is missing, and gives the
-// artifacts made before version history their current version as its start.
+// artifacts and skills made before version history their current version as its start.
 func migrate(db *sql.DB) error {
 	for _, c := range addedColumns {
 		has, err := hasColumn(db, c.table, c.column)
@@ -427,7 +442,11 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 	}
-	_, err := db.Exec(fmt.Sprintf(recordVersions, "after_seq") + " WHERE id NOT IN (SELECT artifact_id FROM artifact_versions)")
+	if _, err := db.Exec(fmt.Sprintf(recordVersions, "after_seq") + " WHERE id NOT IN (SELECT artifact_id FROM artifact_versions)"); err != nil {
+		return err
+	}
+	_, err := db.Exec(recordSkillVersion+" WHERE id NOT IN (SELECT skill_id FROM skill_versions)",
+		config.SkillSourceUser, NowMs())
 	return err
 }
 

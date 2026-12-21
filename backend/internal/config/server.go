@@ -70,6 +70,11 @@ const (
 	SkillDescriptionMaxChars  = 1024
 	SkillInstructionsMaxChars = 100_000
 
+	// Who saved a version of a skill: the user in Settings (or by restoring
+	// an older version), or the assistant with a change the user approved.
+	SkillSourceUser      = "user"
+	SkillSourceAssistant = "assistant"
+
 	MinTemperature = 0.0
 	MaxTemperature = 2.0
 

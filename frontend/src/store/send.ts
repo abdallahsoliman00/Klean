@@ -1,6 +1,7 @@
 /* Sending a message and following the reply as it is written.
-   send covers four cases: a new message, an edited one, a regenerate, and an answer to a question the
-   model asked. An answer adds no user message; the reply continues in a new assistant message.
+   send covers four cases: a new message, an edited one, a regenerate, and an answer to a call that waits for the
+   user (a question the model asked, or a skill change to approve). An answer adds no user message; the reply
+   continues in a new assistant message.
    The backend writes a reply to its end whether or not this page follows it, and several chats may be
    writing at once. This page follows one at a time: the open chat's. Leaving the chat drops the
    connection (detach); coming back picks the reply up again from its start (attach). */
@@ -8,8 +9,8 @@ import { api } from '../api';
 import { ApiError } from '../api/errors';
 import { PENDING_MESSAGE_ID, STATUS_CONFLICT } from '../config';
 import { dataUrl, preloadImage } from '../lib/images';
-import { findToolPart, patchToolPart, skipPendingQuestions } from '../lib/parts';
-import type { FileInput, ImageInput, Message, MessageImage, Part, SendCallbacks, SendResult, ToolPart, Upload } from '../types';
+import { answeredPart, findToolPart, patchToolPart, skipPendingQuestions } from '../lib/parts';
+import type { Answer, FileInput, ImageInput, Message, MessageImage, Part, SendCallbacks, SendResult, ToolPart, Upload } from '../types';
 import { summaryOf, withArtifacts } from './chats';
 import type { Slice } from './types';
 
@@ -36,7 +37,7 @@ export interface SendOptions {
   uploads?: Upload[];
   editMessageId?: string;
   regenerate?: boolean;
-  answer?: { callId: string; text: string };
+  answer?: Answer;
 }
 
 export interface SendSlice {
@@ -194,9 +195,10 @@ export const createSendSlice: Slice<SendSlice> = (set, get) => {
       // has taken them back, the chat's artifacts are loaded again
       let refreshArtifacts = false;
       // optimistic local update
+      const waiting = answer ? findToolPart(get().chat!.messages, answer.callId) : null;
       if (answer) {
-        if (!findToolPart(get().chat!.messages, answer.callId)) return;
-        setMessages((m) => patchToolPart(m, answer.callId, { status: 'done', result: { answer: answer.text } }));
+        if (!waiting) return;
+        setMessages((m) => patchToolPart(m, answer.callId, answeredPart(waiting, answer)));
       } else {
         let messages = skipPendingQuestions(get().chat!.messages);
         // shown at once from the local copies; an edited message keeps the images it has
@@ -294,7 +296,7 @@ export const createSendSlice: Slice<SendSlice> = (set, get) => {
               set((s) => ({ threadVersion: s.threadVersion + 1 }));
             }
           } else {
-            setMessages((ms) => patchToolPart(ms, answer.callId, { status: 'pending', result: null })); // never arrived: reopen the question
+            setMessages((ms) => patchToolPart(ms, answer.callId, { status: 'pending', result: waiting!.result })); // never arrived: reopen the call
           }
           return;
         }
