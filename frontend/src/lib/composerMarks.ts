@@ -41,10 +41,16 @@ export function markText(value: string): string {
 function markLine(line: string, at: number): string {
   const item = LIST.exec(line);
   if (!item) return markInline(line, at);
-  const [marker, indent, bullet] = item;
+  const [marker, indent, bullet, number] = item;
   const rest = marker.length - 1; // the space after the marker stays plain text
-  const html = bullet ? `<span class="md-bullet">${bullet}</span>` : `<span class="md-number">${line.slice(indent.length, rest)}</span>`;
-  return escapeHtml(indent) + html + markInline(line.slice(rest), at + rest);
+  const sign = bullet ? `<span class="md-bullet${bullet === '*' ? ' star' : ''}">${bullet}</span>` : `<span class="md-number">${number}.</span>`;
+  return `<span class="md-item"${hangStyle(indent, number)}>${indent}${sign}${markInline(line.slice(rest), at + rest)}</span>`;
+}
+
+/** What makes an item's marker wider than usual, for the indent of its wrapped lines (.md-item in Composer.css). */
+function hangStyle(indent: string, number = ''): string {
+  const vars = [indent && `--md-spaces:${indent.length}`, number.length > 1 && `--md-digits:${number.length}`].filter(Boolean);
+  return vars.length ? ` style="${vars.join(';')}"` : '';
 }
 
 /** A line: its code spans as they are, and bold and italics in the text between them. */

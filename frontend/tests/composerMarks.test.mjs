@@ -23,8 +23,10 @@ test('markdown is marked, each mark with its span', () => {
   );
   assert.equal(
     markText('a\n- _i_'),
-    'a\n<span class="md-bullet">-</span> <span class="md-em md-mark" data-from="4" data-to="7">_</span><span class="md-em">i</span><span class="md-em md-mark" data-from="4" data-to="7">_</span>',
+    'a\n<span class="md-item"><span class="md-bullet">-</span> <span class="md-em md-mark" data-from="4" data-to="7">_</span><span class="md-em">i</span><span class="md-em md-mark" data-from="4" data-to="7">_</span></span>',
   );
+  assert.equal(markText('- a\nb'), '<span class="md-item"><span class="md-bullet">-</span> a</span>\nb');
+  assert.equal(markText('  10. a'), '<span class="md-item" style="--md-spaces:2;--md-digits:2">  <span class="md-number">10.</span> a</span>');
   assert.equal(markText('snake_case_name and 2 * 3 * 4'), 'snake_case_name and 2 * 3 * 4');
 });
 

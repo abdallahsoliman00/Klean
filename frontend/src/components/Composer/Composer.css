@@ -20,10 +20,15 @@
 .md-strong{font-weight:600}
 .md-em{font-style:italic}
 .md-code{font-family:var(--mono);font-size:.88em;background:var(--code-bg);border-radius:5px;padding:.1em .3em}
-.md-bullet{position:relative;display:inline-block;width:.9em;margin-left:.6em;color:transparent}
+/* A list item: its marker hangs in the padding, so lines that wrap start where the item's text does. The widths are
+   the prompt font's: a space .2em, a digit .6em, a full stop .255em, - .506em and * .408em. The item is an
+   inline-block and its marker plain inline text because the arrow keys lose the caret's column in other layouts. */
+.md-item{--md-glyphs:calc(var(--md-digits,1)*.6em + .255em);--md-sign:max(1.2em,var(--md-glyphs));--md-hang:calc(.3em + var(--md-sign) + (var(--md-spaces,0) + 1)*.2em);display:inline-block;box-sizing:border-box;width:100%;vertical-align:top;padding-inline-start:var(--md-hang);text-indent:calc(-1*var(--md-hang))}
+.md-bullet{--md-glyph:.506em;position:relative;margin-inline-start:.6em;padding-inline:calc((.9em - var(--md-glyph))/2);color:transparent}
+.md-bullet.star{--md-glyph:.408em}
 .md-bullet::before{content:"";position:absolute;left:50%;top:50%;width:.38em;height:.38em;border-radius:50%;background:var(--muted);transform:translate(-50%,-50%)}
-/* a number sits where a bullet's dot would, right-aligned so 9. and 10. line up */
-.md-number{display:inline-block;min-width:1.2em;margin-left:.3em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+/* a number sits where a bullet's dot would, right-aligned */
+.md-number{padding-inline-start:calc(.3em + var(--md-sign) - var(--md-glyphs));color:var(--muted);font-variant-numeric:tabular-nums}
 .box-row{margin-top:auto;display:flex;align-items:center;gap:6px;padding:6px 8px 8px 10px}
 .chip{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;color:var(--muted);font-size:12.5px}
 .chip:hover,.chip[aria-expanded="true"]{background:var(--line-soft);color:var(--ink)}
